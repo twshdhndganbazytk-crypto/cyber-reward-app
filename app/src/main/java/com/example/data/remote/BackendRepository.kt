@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.util.UUID
 
+import okhttp3.CacheControl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -745,6 +746,9 @@ class BackendRepository(
         try {
             val reqBuilder = Request.Builder()
                 .url(url)
+                .cacheControl(CacheControl.FORCE_NETWORK)
+                .header("Cache-Control", "no-cache, no-store")
+                .header("Pragma", "no-cache")
                 .header("x-user-id", currentUserId)
                 .get()
             if (prefs.authToken.isNotBlank()) {
@@ -777,52 +781,29 @@ class BackendRepository(
                     }
                     Result.Success(list)
                 } else {
-                    val localUser = userDao.getCurrentUser()
-                    val fallbackEntry = LeaderboardEntry(
-                        rank = 1,
-                        userId = localUser?.id ?: currentUserId,
-                        displayName = "${localUser?.firstName ?: "کاربر"} ${localUser?.lastName ?: ""}".trim().ifBlank { "کاربر مسابقه" },
-                        totalScore = localUser?.totalScore ?: prefs.totalScore,
-                        isCurrentUser = true,
-                        adsCompletedToday = 0
+                    val errJson = try { JSONObject(body) } catch (_: Exception) { null }
+                    val serverMsg = errJson?.optString("error")?.ifBlank { null }
+                        ?: errJson?.optString("message")?.ifBlank { null }
+                    Result.Error(
+                        serverMsg ?: "خطا در دریافت جدول رتبه‌بندی از سرور (کد $code)",
+                        code
                     )
-                    Result.Success(listOf(fallbackEntry))
                 }
             }
         } catch (e: Exception) {
-            val localUser = userDao.getCurrentUser()
-            val fallbackEntry = LeaderboardEntry(
-                rank = 1,
-                userId = localUser?.id ?: currentUserId,
-                displayName = "${localUser?.firstName ?: "کاربر"} ${localUser?.lastName ?: ""}".trim().ifBlank { "کاربر مسابقه" },
-                totalScore = localUser?.totalScore ?: prefs.totalScore,
-                isCurrentUser = true,
-                adsCompletedToday = 0
-            )
-            Result.Success(listOf(fallbackEntry))
+            val classified = classifyNetworkException(e)
+            Result.Error("${classified.category.titlePersian}: ${classified.userFacingMessage}", -1)
         }
     }
 
     /**
-     * Get real-time Leaderboard from server without fake seed data
+     * Get real-time Leaderboard from server without fake fallback data
      */
     suspend fun getLeaderboard(currentUserId: String): List<LeaderboardEntry> = withContext(Dispatchers.IO) {
-        val res = fetchLeaderboard(currentUserId)
-        if (res is Result.Success && res.data.isNotEmpty()) {
-            return@withContext res.data
+        when (val res = fetchLeaderboard(currentUserId)) {
+            is Result.Success -> res.data
+            is Result.Error -> emptyList()
         }
-        val currentUser = userDao.getCurrentUser()
-        val currentScore = currentUser?.totalScore ?: prefs.totalScore
-        listOf(
-            LeaderboardEntry(
-                rank = 1,
-                userId = currentUserId,
-                displayName = if (currentUser != null) "${currentUser.firstName} ${currentUser.lastName}" else "شما",
-                totalScore = currentScore,
-                isCurrentUser = true,
-                adsCompletedToday = squareDao.getAllSquares().count { it.status == SquareStatus.COMPLETED.name }
-            )
-        )
     }
 
     /**
@@ -1042,7 +1023,13 @@ class BackendRepository(
     suspend fun getActiveAnnouncement(): Result<com.example.model.HomeAnnouncement?> = withContext(Dispatchers.IO) {
         val url = "${prefs.serverUrl.trimEnd('/')}/api/announcement/active"
         try {
-            val request = Request.Builder().url(url).get().build()
+            val request = Request.Builder()
+                .url(url)
+                .cacheControl(CacheControl.FORCE_NETWORK)
+                .header("Cache-Control", "no-cache, no-store")
+                .header("Pragma", "no-cache")
+                .get()
+                .build()
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
@@ -1060,7 +1047,10 @@ class BackendRepository(
                             startsAtMs = if (annObj.has("startsAt") && !annObj.isNull("startsAt")) annObj.optLong("startsAt") else null,
                             endsAtMs = if (annObj.has("endsAt") && !annObj.isNull("endsAt")) annObj.optLong("endsAt") else null,
                             createdAtMs = annObj.optLong("createdAt", System.currentTimeMillis()),
-                            updatedAtMs = annObj.optLong("updatedAt", System.currentTimeMillis())
+                            updatedAtMs = annObj.optLong("updatedAt", System.currentTimeMillis()),
+                            bgColor = annObj.optString("bgColor", "#10B981").ifBlank { "#10B981" },
+                            textColor = annObj.optString("textColor", "#FFFFFF").ifBlank { "#FFFFFF" },
+                            isMarquee = annObj.optBoolean("isMarquee", true)
                         )
                         prefs.cachedAnnouncementJson = annObj.toString()
                         Result.Success(announcement)
@@ -1103,7 +1093,10 @@ class BackendRepository(
                 startsAtMs = if (annObj.has("startsAt") && !annObj.isNull("startsAt")) annObj.optLong("startsAt") else null,
                 endsAtMs = if (annObj.has("endsAt") && !annObj.isNull("endsAt")) annObj.optLong("endsAt") else null,
                 createdAtMs = annObj.optLong("createdAt", System.currentTimeMillis()),
-                updatedAtMs = annObj.optLong("updatedAt", System.currentTimeMillis())
+                updatedAtMs = annObj.optLong("updatedAt", System.currentTimeMillis()),
+                bgColor = annObj.optString("bgColor", "#10B981").ifBlank { "#10B981" },
+                textColor = annObj.optString("textColor", "#FFFFFF").ifBlank { "#FFFFFF" },
+                isMarquee = annObj.optBoolean("isMarquee", true)
             )
         } catch (e: Exception) {
             null
@@ -1471,7 +1464,13 @@ class BackendRepository(
     suspend fun fetchRewardAppearance(): Result<com.example.model.RewardAppearanceConfig> = withContext(Dispatchers.IO) {
         val url = "$baseApiUrl/rewards/appearance"
         try {
-            val request = Request.Builder().url(url).get().build()
+            val request = Request.Builder()
+                .url(url)
+                .cacheControl(CacheControl.FORCE_NETWORK)
+                .header("Cache-Control", "no-cache, no-store")
+                .header("Pragma", "no-cache")
+                .get()
+                .build()
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (response.isSuccessful) {
@@ -1489,20 +1488,27 @@ class BackendRepository(
 
                     val config = com.example.model.RewardAppearanceConfig(
                         id = obj.optString("id", "default"),
-                        heroTitle = obj.optString("hero_title", "اینترنت ۲۰ گیگ برنده شو!"),
-                        heroSubtitle = obj.optString("hero_subtitle", "هدیه ویژه دوره جاری مسابقه رقابت کن، جایزه ببر"),
+                        heroTitle = obj.optString("hero_title", "جایزه ویژه دوره جاری"),
+                        heroSubtitle = obj.optString("hero_subtitle", ""),
                         heroBannerUrl = resolvedUrl,
                         primaryColor = obj.optString("primary_color", "#10B981"),
-                        termsText = obj.optString("terms_text", "این بخش صرفاً برای معرفی هدیه است و نیازی به خرید یا ثبت درخواست ندارد."),
+                        termsText = obj.optString("terms_text", ""),
                         isActive = isActive
                     )
                     Result.Success(config)
                 } else {
-                    Result.Success(com.example.model.RewardAppearanceConfig())
+                    val errJson = try { JSONObject(body) } catch (_: Exception) { null }
+                    val serverMsg = errJson?.optString("message")?.ifBlank { null }
+                        ?: errJson?.optString("error")?.ifBlank { null }
+                    Result.Error(
+                        serverMsg ?: "خطا در دریافت بنر جایزه از سرور (کد ${response.code})",
+                        response.code
+                    )
                 }
             }
         } catch (e: Exception) {
-            Result.Success(com.example.model.RewardAppearanceConfig())
+            val classified = classifyNetworkException(e)
+            Result.Error("${classified.category.titlePersian}: ${classified.userFacingMessage}", -1)
         }
     }
 

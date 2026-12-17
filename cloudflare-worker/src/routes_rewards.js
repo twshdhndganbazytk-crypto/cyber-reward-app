@@ -70,7 +70,11 @@ export async function handleRewardsRoutes(request, env, url, pathname, db) {
   if (method === 'GET' && subPath === '/appearance') {
     const row = await db.queryOne(`SELECT * FROM reward_appearance WHERE id = 'default' LIMIT 1`);
     if (!row) return jsonResponse({ success: false, message: 'تنظیمات ظاهری در پایگاه داده یافت نشد.' }, 404);
-    return jsonResponse({ success: true, appearance: parseRewardAppearanceRow(row) });
+    return jsonResponse(
+      { success: true, appearance: parseRewardAppearanceRow(row) },
+      200,
+      { 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'no-cache' }
+    );
   }
 
   // 3. GET / (Public Active Rewards Catalog)

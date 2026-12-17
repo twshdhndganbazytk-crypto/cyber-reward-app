@@ -299,9 +299,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val catRes = backendRepository.fetchRewardCategories()
             val categories = if (catRes is Result.Success) catRes.data else emptyList()
 
-            // 2. Fetch Appearance
+            // 2. Fetch Appearance (live from server)
             val appRes = backendRepository.fetchRewardAppearance()
-            val appearance = if (appRes is Result.Success) appRes.data else com.example.model.RewardAppearanceConfig()
+            val appearance = if (appRes is Result.Success) appRes.data else _uiState.value.rewardAppearance
 
             // 3. Fetch Rewards List
             val rewardsRes = backendRepository.fetchRewards(categorySlug = categorySlug)
@@ -320,6 +320,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
+            val appearanceErr = (appRes as? Result.Error)?.message
             if (rewardsRes is Result.Success) {
                 _uiState.update {
                     it.copy(
@@ -328,11 +329,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         rewardItems = rewardsRes.data,
                         userClaimsHistory = claimsHistory,
                         isClaimsHistoryOffline = isClaimsOffline,
-                        isRewardsLoading = false
+                        isRewardsLoading = false,
+                        rewardsErrorMessage = appearanceErr
                     )
                 }
             } else {
-                val err = (rewardsRes as? Result.Error)?.message ?: "خطا در دریافت ویترین جوایز"
+                val err = appearanceErr
+                    ?: (rewardsRes as? Result.Error)?.message
+                    ?: "خطا در دریافت اطلاعات جایزه از سرور"
                 _uiState.update {
                     it.copy(
                         rewardCategories = categories,

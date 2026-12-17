@@ -289,8 +289,8 @@ fun AuthScreen(
                 LuxuryTextField(
                     value = state.phoneNumber,
                     onValueChange = onPhoneChange,
-                    label = "شماره موبایل ایرانسل",
-                    placeholder = "09351234567",
+                    label = "شماره تماس",
+                    placeholder = "09123456789",
                     supportingText = phoneHelper,
                     leadingIcon = Icons.Rounded.PhoneAndroid,
                     isLtrContent = true,

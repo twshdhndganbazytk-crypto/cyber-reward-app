@@ -16,7 +16,7 @@ function createOfflinePgTranslatorClient(sqliteDb) {
   const BOOL_COLS = new Set([
     'is_vip', 'feedback_reward_claimed', 'notifications_enabled',
     'is_active', 'is_ready_in_myket', 'is_featured', 'is_visible',
-    'warning_is_visible', 'is_locked'
+    'warning_is_visible', 'is_locked', 'is_marquee'
   ]);
 
   function translateSql(pgSql) {
@@ -151,8 +151,13 @@ function setupOfflineSchemaFromNeonFiles(sqliteDb) {
     path.resolve(process.cwd(), 'cloudflare-worker/migrations/0002_hardening_and_constraints.sql'),
     'utf8'
   );
+  const d1Sql3 = fs.readFileSync(
+    path.resolve(process.cwd(), 'cloudflare-worker/migrations/0003_squares_marquee_and_polish.sql'),
+    'utf8'
+  );
   sqliteDb.exec(d1Sql1);
   sqliteDb.exec(d1Sql2);
+  sqliteDb.exec(d1Sql3);
   // Sanity-check that Neon SQL files exist and parse structurally
   const neonSql1 = fs.readFileSync(
     path.resolve(process.cwd(), 'cloudflare-worker/neon_migrations/0001_initial_neon_schema.sql'),
@@ -160,6 +165,10 @@ function setupOfflineSchemaFromNeonFiles(sqliteDb) {
   );
   const neonSql2 = fs.readFileSync(
     path.resolve(process.cwd(), 'cloudflare-worker/neon_migrations/0002_hardening_and_constraints.sql'),
+    'utf8'
+  );
+  const neonSql3 = fs.readFileSync(
+    path.resolve(process.cwd(), 'cloudflare-worker/neon_migrations/0003_squares_marquee_and_polish.sql'),
     'utf8'
   );
   for (const tbl of REQUIRED_POSTGRES_TABLES) {
@@ -171,6 +180,9 @@ function setupOfflineSchemaFromNeonFiles(sqliteDb) {
   assert.ok(neonSql2.includes('fn_enforce_nonneg_credits'));
   assert.ok(neonSql2.includes("ERRCODE = '23514'"));
   assert.ok(neonSql2.includes('idx_purchases_user_created'));
+  assert.ok(neonSql3.includes('bg_color'));
+  assert.ok(neonSql3.includes('text_color'));
+  assert.ok(neonSql3.includes('is_marquee'));
 }
 
 function createR2Mock() {
@@ -205,8 +217,10 @@ async function runTests() {
     pgPool = new Pool({ connectionString: liveDbUrl });
     const sql1 = fs.readFileSync(path.resolve(process.cwd(), 'cloudflare-worker/neon_migrations/0001_initial_neon_schema.sql'), 'utf8');
     const sql2 = fs.readFileSync(path.resolve(process.cwd(), 'cloudflare-worker/neon_migrations/0002_hardening_and_constraints.sql'), 'utf8');
+    const sql3 = fs.readFileSync(path.resolve(process.cwd(), 'cloudflare-worker/neon_migrations/0003_squares_marquee_and_polish.sql'), 'utf8');
     await pgPool.query(sql1);
     await pgPool.query(sql2);
+    await pgPool.query(sql3);
   } else {
     console.log('ℹ️ DATABASE_URL unset: Running Worker Neon PostgreSQL SQL suite against offline PG SQL translator.');
     sqliteDb = new DatabaseSync(':memory:');
@@ -346,8 +360,51 @@ async function runTests() {
 
   const lbAuthRes = await req('/api/leaderboard', { headers: { 'Authorization': `Bearer ${userToken}` } });
   assert.equal(lbAuthRes.status, 200);
+  assert.ok(String(lbAuthRes.headers.get('cache-control') || '').includes('no-store'));
   assert.equal(lbAuthRes.data.leaderboard[0].totalScore, 1);
   assert.equal(lbAuthRes.data.leaderboard[0].isCurrentUser, true);
+
+  console.log('4b. Testing Colored Scrolling Marquee Announcement & Online Rewards Banner Appearance...');
+  const annCreateRes = await req('/api/admin/announcements', {
+    method: 'POST',
+    headers: { 'x-admin-key': ADMIN_KEY },
+    body: {
+      title: 'اطلاعیه ویژه مربع‌ها',
+      content: 'متن متحرک تست بالای مربع‌ها با پس‌زمینه قرمز و متن سفید',
+      type: 'ANNOUNCEMENT',
+      isActive: true,
+      bgColor: '#DC2626',
+      textColor: '#FFFFFF',
+      isMarquee: true
+    }
+  });
+  assert.equal(annCreateRes.status, 200);
+  assert.equal(annCreateRes.data.announcement.bgColor, '#DC2626');
+  assert.equal(annCreateRes.data.announcement.textColor, '#FFFFFF');
+  assert.equal(annCreateRes.data.announcement.isMarquee, true);
+
+  const annActiveRes = await req('/api/announcement/active');
+  assert.equal(annActiveRes.status, 200);
+  assert.ok(annActiveRes.data.announcement);
+  assert.equal(annActiveRes.data.announcement.bgColor, '#DC2626');
+  assert.equal(annActiveRes.data.announcement.textColor, '#FFFFFF');
+  assert.equal(annActiveRes.data.announcement.isMarquee, true);
+
+  const appSaveRes = await req('/api/rewards/admin/appearance', {
+    method: 'POST',
+    headers: { 'x-admin-key': ADMIN_KEY },
+    body: {
+      hero_title: 'جایزه آنلاین دوره جدید: گوشی پرچمدار',
+      hero_banner_url: 'https://api.kalametgame.ir/api/rewards/banners/test.png',
+      is_active: true
+    }
+  });
+  assert.equal(appSaveRes.status, 200);
+  const appGetRes = await req('/api/rewards/appearance');
+  assert.equal(appGetRes.status, 200);
+  assert.ok(String(appGetRes.headers.get('cache-control') || '').includes('no-store'));
+  assert.equal(appGetRes.data.appearance.hero_title, 'جایزه آنلاین دوره جدید: گوشی پرچمدار');
+  assert.equal(appGetRes.data.appearance.hero_banner_url, 'https://api.kalametgame.ir/api/rewards/banners/test.png');
 
   console.log('5. Testing Feedback Reward Atomic Transaction & Concurrency Idempotency...');
   const fbRes1 = await req('/api/user/feedback', {

@@ -500,6 +500,25 @@
       70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
       100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
+    .admin-marquee-box {
+      overflow: hidden;
+      white-space: nowrap;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 13.5px;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    .admin-marquee-text {
+      display: inline-block;
+      padding-right: 100%;
+      animation: adminMarqueeScroll 14s linear infinite;
+    }
+    @keyframes adminMarqueeScroll {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
 
     /* Stat Cards */
     .stat-card {
@@ -1193,19 +1212,29 @@
 
               <!-- Tab 2: Banner Settings -->
               <div class="tab-pane fade" id="panel-rewards-banner" role="tabpanel">
-                <h5 class="gold-text mb-3">تنظیمات بصری و بنر اصلی جوایز</h5>
+                <h5 class="gold-text mb-2">تنظیمات بنر آنلاین صفحه جوایز</h5>
+                <p class="text-secondary small mb-3">تمام متن‌های ثابت داخل اپلیکیشن باقی می‌مانند؛ در این بخش تصویر بنر و یک متن دلخواه زیر تصویر را به‌صورت آنلاین تغییر دهید.</p>
                 <form onsubmit="saveRewardAppearance(event)">
                   <div class="row g-3">
                     <div class="col-md-8">
-                      <label class="form-label text-secondary small fw-bold">عنوان بنر هدیه (Hero Title):</label>
-                      <input type="text" id="rewAppHeroTitle" class="form-control form-control-dark mb-3" required>
-                      <label class="form-label text-secondary small fw-bold">زیرعنوان بنر:</label>
-                      <input type="text" id="rewAppHeroSubtitle" class="form-control form-control-dark mb-3">
-                      <label class="form-label text-secondary small fw-bold">متن راهنما و قوانین:</label>
-                      <textarea id="rewAppTermsText" rows="3" class="form-control form-control-dark"></textarea>
+                      <label class="form-label text-warning small fw-bold">متن زیر تصویر بنر جایزه (نمایش آنلاین در اپلیکیشن):</label>
+                      <input type="text" id="rewAppHeroTitle" class="form-control form-control-dark mb-3" placeholder="مثلاً: اینترنت ۲۰ گیگابایت هدیه ویژه نفرات برتر این دوره!" required>
+
+                      <label class="form-label text-secondary small fw-bold">لینک مستقیم تصویر بنر (اختیاری - یا از دکمه زیر آپلود کنید):</label>
+                      <input type="url" id="rewAppBannerUrl" class="form-control form-control-dark text-start mb-3" style="direction: ltr;" placeholder="https://example.com/gift-banner.jpg" oninput="updateBannerImagePreview(this.value, true)">
+
+                      <details class="mb-2 p-2 rounded border border-secondary bg-dark bg-opacity-25">
+                        <summary class="small text-secondary" style="cursor: pointer;">تنظیمات تکمیلی قدیمی (زیرعنوان و راهنما — در نسخه جدید ثابت در اپ است)</summary>
+                        <div class="mt-2">
+                          <label class="form-label text-secondary small">زیرعنوان بنر:</label>
+                          <input type="text" id="rewAppHeroSubtitle" class="form-control form-control-dark mb-2">
+                          <label class="form-label text-secondary small">متن راهنما:</label>
+                          <textarea id="rewAppTermsText" rows="2" class="form-control form-control-dark"></textarea>
+                        </div>
+                      </details>
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label text-secondary small fw-bold">رنگ تم اصلی:</label>
+                      <label class="form-label text-secondary small fw-bold">رنگ تاکیدی (اختیاری):</label>
                       <input type="color" id="rewAppColor" class="form-control form-control-color w-100 bg-dark mb-3" style="height: 38px;">
                       
                       <div class="form-check form-switch mb-3">
@@ -1214,23 +1243,23 @@
                       </div>
 
                       <button type="submit" class="btn btn-gold w-100 fw-bold">
-                        <i class="bi bi-save me-1"></i> ذخیره تنظیمات
+                        <i class="bi bi-save me-1"></i> ذخیره و انتشار آنلاین
                       </button>
                     </div>
                     <div class="col-12 mt-3">
-                      <label class="form-label text-secondary small fw-bold">تصویر بنر (بارگذاری مستقیم):</label>
+                      <label class="form-label text-secondary small fw-bold">تصویر بنر (پیش‌نمایش یا بارگذاری فایل):</label>
                       <div class="p-3 rounded bg-dark bg-opacity-50 border border-secondary text-center">
                         <input type="file" id="rewAppImageFile" accept="image/*" class="d-none" onchange="handleBannerImageSelect(event)">
-                        <input type="hidden" id="rewAppBannerUrl">
                         <div id="rewAppPreviewContainer" class="mb-3 d-none">
                           <img id="rewAppPreviewImg" class="rounded shadow border border-warning" style="max-height: 200px; max-width: 100%;">
-                          <div class="mt-2">
+                          <div class="mt-2 d-flex justify-content-center gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="document.getElementById('rewAppImageFile').click()">تغییر تصویر</button>
                             <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeBannerImage()">حذف تصویر</button>
                           </div>
                         </div>
                         <div id="rewAppUploadPrompt">
                           <button type="button" class="btn btn-outline-warning" onclick="document.getElementById('rewAppImageFile').click()">
-                            <i class="bi bi-upload me-1"></i> انتخاب تصویر جدید
+                            <i class="bi bi-upload me-1"></i> انتخاب و آپلود تصویر جدید
                           </button>
                         </div>
                         <div id="rewAppUploadProgressWrapper" class="mt-3 d-none">
@@ -1763,8 +1792,40 @@
             </div>
 
             <div class="col-12">
-              <label class="form-label text-secondary small fw-bold">متن کامل پیام صفحه اصلی:</label>
-              <textarea id="annContentInput" rows="3" class="form-control form-control-dark" placeholder="متن توضیحات پیام را اینجا وارد کنید..." oninput="updateLivePreview()"></textarea>
+              <label class="form-label text-secondary small fw-bold">متن پیام (نمایش متحرک در کادر بالای ۱۰۰ مربع تبلیغاتی و صفحه اصلی):</label>
+              <textarea id="annContentInput" rows="3" class="form-control form-control-dark" placeholder="متن پیام در حال حرکت بالای مربع‌ها را اینجا وارد کنید..." oninput="updateLivePreview()"></textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="p-3 rounded border border-secondary bg-dark bg-opacity-50">
+                <label class="form-label text-warning small fw-bold mb-2">
+                  <i class="bi bi-palette-fill me-1"></i> رنگ‌بندی کادر متحرک بالای مربع‌ها:
+                </label>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                  <button type="button" class="btn btn-sm fw-bold" style="background:#10B981;color:#FFFFFF;border:1px solid #34D399;" onclick="applyAnnColorPreset('#10B981', '#FFFFFF')">سبز</button>
+                  <button type="button" class="btn btn-sm fw-bold" style="background:#DC2626;color:#FFFFFF;border:1px solid #F87171;" onclick="applyAnnColorPreset('#DC2626', '#FFFFFF')">قرمز</button>
+                  <button type="button" class="btn btn-sm fw-bold" style="background:#FFFFFF;color:#0B192C;border:1px solid #CBD5E1;" onclick="applyAnnColorPreset('#FFFFFF', '#0B192C')">سفید</button>
+                  <button type="button" class="btn btn-sm fw-bold" style="background:#D4AF37;color:#0B192C;border:1px solid #FDE047;" onclick="applyAnnColorPreset('#D4AF37', '#0B192C')">طلایی</button>
+                  <button type="button" class="btn btn-sm fw-bold" style="background:#1E3A8A;color:#FFFFFF;border:1px solid #60A5FA;" onclick="applyAnnColorPreset('#1E3A8A', '#FFFFFF')">آبی / سرمه‌ای</button>
+                  <button type="button" class="btn btn-sm fw-bold" style="background:#121212;color:#F5D06B;border:1px solid #D4AF37;" onclick="applyAnnColorPreset('#121212', '#F5D06B')">مشکی لوکس</button>
+                </div>
+                <div class="row g-2 align-items-center">
+                  <div class="col-sm-4">
+                    <label class="form-label text-secondary small mb-1">رنگ پس‌زمینه کادر (دلخواه):</label>
+                    <input type="color" id="annBgColorInput" value="#10B981" class="form-control form-control-color w-100 bg-dark" style="height:38px;" oninput="updateLivePreview()">
+                  </div>
+                  <div class="col-sm-4">
+                    <label class="form-label text-secondary small mb-1">رنگ متن کادر (دلخواه):</label>
+                    <input type="color" id="annTextColorInput" value="#FFFFFF" class="form-control form-control-color w-100 bg-dark" style="height:38px;" oninput="updateLivePreview()">
+                  </div>
+                  <div class="col-sm-4 pt-3">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" id="annIsMarqueeSwitch" checked onchange="updateLivePreview()">
+                      <label class="form-check-label text-white small fw-bold" for="annIsMarqueeSwitch">حرکت افقی متن بالای مربع‌ها</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="col-md-7">
@@ -1781,13 +1842,17 @@
             <div class="col-12 mt-2">
               <div class="form-check form-switch">
                 <input class="form-check-input" type="checkbox" id="annIsActiveSwitch" checked onchange="updateLivePreview()">
-                <label class="form-check-label text-white fw-bold" for="annIsActiveSwitch">انتشار و نمایش مستقیم در صفحه اصلی کاربران</label>
+                <label class="form-check-label text-white fw-bold" for="annIsActiveSwitch">انتشار و نمایش مستقیم در اپلیکیشن</label>
               </div>
             </div>
 
             <!-- Live Preview in App Simulation -->
             <div class="col-12 mt-3">
-              <label class="form-label text-warning small fw-bold"><i class="bi bi-phone"></i> پیش‌نمایش زنده در صفحه اصلی اپلیکیشن:</label>
+              <label class="form-label text-warning small fw-bold"><i class="bi bi-phone"></i> پیش‌نمایش زنده کادر متحرک بالای ۱۰۰ مربع:</label>
+              <div id="marqueePreviewBox" class="admin-marquee-box mb-2" style="background-color:#10B981;color:#FFFFFF;">
+                <span id="marqueePreviewText" class="admin-marquee-text">متن در حال حرکت بالای ۱۰۰ مربع تبلیغاتی...</span>
+              </div>
+
               <div class="card p-3 shadow" id="livePreviewContainer" style="background: linear-gradient(135deg, #0B192C 0%, #1E3E62 100%); border: 1.5px solid #FFB703;">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <div class="d-flex align-items-center gap-2">
@@ -2663,23 +2728,37 @@
       updateLivePreview();
     }
 
+    function applyAnnColorPreset(bgHex, textHex) {
+      const bgEl = document.getElementById('annBgColorInput');
+      const txtEl = document.getElementById('annTextColorInput');
+      if (bgEl) bgEl.value = bgHex;
+      if (txtEl) txtEl.value = textHex;
+      updateLivePreview();
+    }
+
     function openAnnouncementModal(annId = null) {
       document.getElementById('editAnnId').value = '';
       if (!annId) {
-        document.getElementById('announcementModalLabel').innerHTML = '<i class="bi bi-plus-circle-fill text-info me-2"></i> ایجاد پیام جدید برای صفحه اصلی';
+        document.getElementById('announcementModalLabel').innerHTML = '<i class="bi bi-plus-circle-fill text-info me-2"></i> ایجاد پیام جدید و نوار بالای مربع‌ها';
         document.getElementById('annTitleInput').value = '';
         document.getElementById('annContentInput').value = '';
         document.getElementById('annTypeSelect').value = 'ANNOUNCEMENT';
+        document.getElementById('annBgColorInput').value = '#10B981';
+        document.getElementById('annTextColorInput').value = '#FFFFFF';
+        document.getElementById('annIsMarqueeSwitch').checked = true;
         document.getElementById('annEndsAtInput').value = '';
         document.getElementById('annIsActiveSwitch').checked = true;
       } else {
         const ann = cachedAnnouncements.find(a => a.id === annId);
         if (ann) {
-          document.getElementById('announcementModalLabel').innerHTML = '<i class="bi bi-pencil-square text-warning me-2"></i> ویرایش پیام صفحه اصلی';
+          document.getElementById('announcementModalLabel').innerHTML = '<i class="bi bi-pencil-square text-warning me-2"></i> ویرایش پیام و نوار بالای مربع‌ها';
           document.getElementById('editAnnId').value = ann.id;
           document.getElementById('annTitleInput').value = ann.title;
           document.getElementById('annContentInput').value = ann.content;
           document.getElementById('annTypeSelect').value = ann.type || 'ANNOUNCEMENT';
+          document.getElementById('annBgColorInput').value = ann.bgColor || '#10B981';
+          document.getElementById('annTextColorInput').value = ann.textColor || '#FFFFFF';
+          document.getElementById('annIsMarqueeSwitch').checked = ann.isMarquee !== false;
           document.getElementById('annEndsAtInput').value = ann.endsAt ? new Date(ann.endsAt).toISOString().slice(0, 16) : '';
           document.getElementById('annIsActiveSwitch').checked = ann.isActive;
         }
@@ -2700,11 +2779,26 @@
       const title = document.getElementById('annTitleInput').value.trim() || 'عنوان پیام';
       const content = document.getElementById('annContentInput').value.trim() || 'متن کامل پیام در این قسمت قرار می‌گیرد...';
       const type = document.getElementById('annTypeSelect').value;
+      const bgColor = document.getElementById('annBgColorInput')?.value || '#10B981';
+      const textColor = document.getElementById('annTextColorInput')?.value || '#FFFFFF';
+      const isMarquee = document.getElementById('annIsMarqueeSwitch')?.checked !== false;
       const endsAt = document.getElementById('annEndsAtInput').value;
       const isActive = document.getElementById('annIsActiveSwitch').checked;
 
       setElText('previewTitle', title);
       setElText('previewContent', content);
+
+      const marqueeBox = document.getElementById('marqueePreviewBox');
+      const marqueeText = document.getElementById('marqueePreviewText');
+      if (marqueeBox && marqueeText) {
+        marqueeBox.style.backgroundColor = bgColor;
+        marqueeBox.style.color = textColor;
+        marqueeBox.style.borderColor = bgColor.toUpperCase() === '#FFFFFF' ? '#CBD5E1' : 'rgba(255,255,255,0.28)';
+        marqueeBox.style.opacity = isActive ? '1' : '0.45';
+        marqueeText.innerText = content !== 'متن کامل پیام در این قسمت قرار می‌گیرد...' ? content : title;
+        marqueeText.style.animation = isMarquee ? 'adminMarqueeScroll 14s linear infinite' : 'none';
+        marqueeText.style.paddingRight = isMarquee ? '100%' : '0';
+      }
 
       const badgeType = document.getElementById('previewBadgeType');
       const typeLabels = {
@@ -2760,6 +2854,9 @@
 
       const id = document.getElementById('editAnnId').value.trim() || undefined;
       const type = document.getElementById('annTypeSelect').value;
+      const bgColor = document.getElementById('annBgColorInput')?.value || '#10B981';
+      const textColor = document.getElementById('annTextColorInput')?.value || '#FFFFFF';
+      const isMarquee = document.getElementById('annIsMarqueeSwitch')?.checked !== false;
       const endsAtRaw = document.getElementById('annEndsAtInput').value;
       const endsAt = endsAtRaw ? new Date(endsAtRaw).getTime() : null;
       const isActive = document.getElementById('annIsActiveSwitch').checked;
@@ -2777,7 +2874,7 @@
             'Content-Type': 'application/json',
             'x-admin-key': key
           },
-          body: JSON.stringify({ id, title, content, type, isActive, endsAt })
+          body: JSON.stringify({ id, title, content, type, isActive, bgColor, textColor, isMarquee, endsAt })
         });
 
         const data = await res.json();
@@ -3045,9 +3142,14 @@
         const statusBadge = a.isActive ? '<span class="badge bg-success">فعال</span>' : '<span class="badge bg-secondary">غیرفعال</span>';
         const toggleBtnText = a.isActive ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
 
+        const swatchColor = a.bgColor || '#10B981';
+        const swatchBorder = swatchColor.toUpperCase() === '#FFFFFF' ? '#CBD5E1' : swatchColor;
         return `
           <tr>
-            <td class="fw-bold">${a.title}</td>
+            <td class="fw-bold">
+              <span class="d-inline-block rounded-circle me-2 align-middle" style="width:12px;height:12px;background:${swatchColor};border:1px solid ${swatchBorder};"></span>
+              ${a.title}
+            </td>
             <td><small class="badge bg-dark border border-secondary">${typeLabels[a.type] || a.type}</small></td>
             <td>${statusBadge}</td>
             <td><small class="text-warning">${endDateStr}</small></td>
@@ -4627,19 +4729,21 @@
       }
     }
 
-    function updateBannerImagePreview(url) {
+    function updateBannerImagePreview(url, fromManualInput = false) {
       const previewContainer = document.getElementById('rewAppPreviewContainer');
       const previewImg = document.getElementById('rewAppPreviewImg');
       const promptDiv = document.getElementById('rewAppUploadPrompt');
       const urlInput = document.getElementById('rewAppBannerUrl');
 
+      if (!fromManualInput && urlInput) {
+        urlInput.value = url && url.trim() !== '' ? url : '';
+      }
+
       if (url && url.trim() !== '') {
-        if (urlInput) urlInput.value = url;
-        if (previewImg) previewImg.src = url;
+        if (previewImg) previewImg.src = url.trim();
         if (previewContainer) previewContainer.classList.remove('d-none');
         if (promptDiv) promptDiv.classList.add('d-none');
       } else {
-        if (urlInput) urlInput.value = '';
         if (previewImg) previewImg.src = '';
         if (previewContainer) previewContainer.classList.add('d-none');
         if (promptDiv) promptDiv.classList.remove('d-none');

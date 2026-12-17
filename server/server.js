@@ -239,7 +239,19 @@ function normalizeLoginNotificationSettings(row) {
   };
 }
 
-const activeDbUrl = DATABASE_URL;
+function normalizeHexColor(raw, fallback) {
+  const s = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (/^#[0-9A-F]{6}$/.test(s)) return s;
+  if (/^#[0-9A-F]{3}$/.test(s)) {
+    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  }
+  return fallback;
+}
+
+const isPlaceholderDbUrl = !DATABASE_URL ||
+  DATABASE_URL.trim() === 'placeholder' ||
+  /\[YOUR_PASSWORD\]|\[PROJECT_ID\]|ep-your-endpoint|USER:PASSWORD@/i.test(DATABASE_URL);
+const activeDbUrl = isPlaceholderDbUrl ? '' : DATABASE_URL;
 
 if (activeDbUrl) {
   const isLocalhost = activeDbUrl.includes('localhost') || activeDbUrl.includes('127.0.0.1');
@@ -256,7 +268,7 @@ if (activeDbUrl) {
     isDbConnected = false;
   });
 } else {
-  console.warn('[Database Init] DATABASE_URL is not set in environment variables. Waiting for D1 binding or pool injection.');
+  console.warn('[Database Init] DATABASE_URL is not configured or is placeholder. Waiting for live Neon DATABASE_URL.');
 }
 
 let mountedRewardsModule = null;
@@ -580,6 +592,9 @@ async function initDatabaseTables() {
       content TEXT NOT NULL,
       type TEXT NOT NULL DEFAULT 'ANNOUNCEMENT',
       is_active BOOLEAN NOT NULL DEFAULT true,
+      bg_color TEXT NOT NULL DEFAULT '#10B981',
+      text_color TEXT NOT NULL DEFAULT '#FFFFFF',
+      is_marquee BOOLEAN NOT NULL DEFAULT true,
       competition_id TEXT REFERENCES public.competitions(id) ON DELETE SET NULL,
       starts_at TIMESTAMPTZ,
       ends_at TIMESTAMPTZ,
@@ -587,6 +602,10 @@ async function initDatabaseTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );`,
+    `ALTER TABLE public.home_announcements ADD COLUMN IF NOT EXISTS bg_color TEXT NOT NULL DEFAULT '#10B981';`,
+    `ALTER TABLE public.home_announcements ADD COLUMN IF NOT EXISTS text_color TEXT NOT NULL DEFAULT '#FFFFFF';`,
+    `ALTER TABLE public.home_announcements ADD COLUMN IF NOT EXISTS is_marquee BOOLEAN NOT NULL DEFAULT true;`,
+    `CREATE OR REPLACE VIEW public.announcements AS SELECT * FROM public.home_announcements;`,
     `CREATE INDEX IF NOT EXISTS idx_announcements_active ON public.home_announcements(is_active, updated_at DESC);`,
     `CREATE INDEX IF NOT EXISTS idx_announcements_comp ON public.home_announcements(competition_id);`,
 
@@ -2950,6 +2969,10 @@ app.post('/api/ads/complete', ensureDatabaseReady, async (req, res) => {
 // ====================================================================
 app.get('/api/leaderboard', ensureDatabaseReady, async (req, res) => {
   try {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
     const currentUserId = req.headers['x-user-id'] || req.query.userId;
 
     const result = await pool.query(`
@@ -3060,6 +3083,9 @@ app.get('/api/admin/overview', requireAdminAuth, ensureDatabaseReady, async (req
       content: activeAnnRes.rows[0].content,
       type: activeAnnRes.rows[0].type,
       isActive: toBool(activeAnnRes.rows[0].is_active, true),
+      bgColor: activeAnnRes.rows[0].bg_color || '#10B981',
+      textColor: activeAnnRes.rows[0].text_color || '#FFFFFF',
+      isMarquee: toBool(activeAnnRes.rows[0].is_marquee, true),
       competitionId: activeAnnRes.rows[0].competition_id,
       startsAt: activeAnnRes.rows[0].starts_at ? new Date(activeAnnRes.rows[0].starts_at).getTime() : null,
       endsAt: activeAnnRes.rows[0].ends_at ? new Date(activeAnnRes.rows[0].ends_at).getTime() : null,
@@ -3080,6 +3106,9 @@ app.get('/api/admin/overview', requireAdminAuth, ensureDatabaseReady, async (req
         content: a.content,
         type: a.type,
         isActive: toBool(a.is_active, true),
+        bgColor: a.bg_color || '#10B981',
+        textColor: a.text_color || '#FFFFFF',
+        isMarquee: toBool(a.is_marquee, true),
         competitionId: a.competition_id,
         startsAt: a.starts_at ? new Date(a.starts_at).getTime() : null,
         endsAt: a.ends_at ? new Date(a.ends_at).getTime() : null,
@@ -3679,8 +3708,8 @@ app.post('/api/admin/competition/start-new', requireAdminAuth, ensureDatabaseRea
 
       batchQueries.push({
         text: `INSERT INTO public.home_announcements
-                 (id, title, content, type, is_active, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
-               VALUES ($1, $2, $3, 'COMPETITION_START', true, $4, NOW(), $5, 'admin', NOW(), NOW())`,
+                 (id, title, content, type, is_active, bg_color, text_color, is_marquee, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
+               VALUES ($1, $2, $3, 'COMPETITION_START', true, '#10B981', '#FFFFFF', true, $4, NOW(), $5, 'admin', NOW(), NOW())`,
         params: [newAnnId, annTitle, annBody, newCompId, competitionEndDate]
       });
 
@@ -3833,8 +3862,8 @@ app.post('/api/admin/competition/start-new', requireAdminAuth, ensureDatabaseRea
 
     await client.query(`
       INSERT INTO public.home_announcements 
-        (id, title, content, type, is_active, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
-      VALUES ($1, $2, $3, 'COMPETITION_START', true, $4, NOW(), $5, 'admin', NOW(), NOW())
+        (id, title, content, type, is_active, bg_color, text_color, is_marquee, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
+      VALUES ($1, $2, $3, 'COMPETITION_START', true, '#10B981', '#FFFFFF', true, $4, NOW(), $5, 'admin', NOW(), NOW())
     `, [newAnnId, annTitle, annBody, newCompId, competitionEndDate]);
 
     // 8. Insert audit log
@@ -3918,6 +3947,9 @@ app.get('/api/announcement/active', ensureDatabaseReady, async (req, res) => {
         a.content, 
         a.type, 
         a.is_active, 
+        a.bg_color,
+        a.text_color,
+        a.is_marquee,
         a.competition_id, 
         a.starts_at, 
         a.ends_at, 
@@ -3950,6 +3982,9 @@ app.get('/api/announcement/active', ensureDatabaseReady, async (req, res) => {
         content: r.content,
         type: r.type,
         isActive: toBool(r.is_active, true),
+        bgColor: r.bg_color || '#10B981',
+        textColor: r.text_color || '#FFFFFF',
+        isMarquee: toBool(r.is_marquee, true),
         competitionId: r.competition_id,
         competitionTitle: r.competition_title || null,
         startsAt: r.starts_at ? new Date(r.starts_at).getTime() : null,
@@ -3975,6 +4010,9 @@ app.get('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, async
         a.content, 
         a.type, 
         a.is_active, 
+        a.bg_color,
+        a.text_color,
+        a.is_marquee,
         a.competition_id, 
         a.starts_at, 
         a.ends_at, 
@@ -3994,6 +4032,9 @@ app.get('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, async
       content: r.content,
       type: r.type,
       isActive: toBool(r.is_active, true),
+      bgColor: r.bg_color || '#10B981',
+      textColor: r.text_color || '#FFFFFF',
+      isMarquee: toBool(r.is_marquee, true),
       competitionId: r.competition_id,
       competitionTitle: r.competition_title || null,
       startsAt: r.starts_at ? new Date(r.starts_at).getTime() : null,
@@ -4016,7 +4057,7 @@ app.get('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, async
 // 9.3 Admin API: Create or Update Announcement (Independent of Competition Reset)
 app.post('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, async (req, res) => {
   try {
-    const { id, title, content, type, isActive, competitionId, startsAt, endsAt } = req.body || {};
+    const { id, title, content, type, isActive, competitionId, startsAt, endsAt, bgColor, textColor, isMarquee } = req.body || {};
 
     if (!title || !title.trim()) {
       return res.status(400).json({ error: "عنوان پیام نمی‌تواند خالی باشد." });
@@ -4029,6 +4070,9 @@ app.post('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, asyn
     const cleanContent = content.trim();
     const cleanType = type || 'ANNOUNCEMENT';
     const activeBool = isActive !== false; // defaults to true
+    const cleanBgColor = normalizeHexColor(bgColor, '#10B981');
+    const cleanTextColor = normalizeHexColor(textColor, '#FFFFFF');
+    const marqueeBool = isMarquee !== false; // defaults to true
     const startsAtDate = startsAt ? new Date(startsAt) : new Date();
     const endsAtDate = endsAt ? new Date(endsAt) : null;
 
@@ -4042,10 +4086,10 @@ app.post('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, asyn
       // Update existing
       const updateRes = await pool.query(`
         UPDATE public.home_announcements 
-        SET title = $1, content = $2, type = $3, is_active = $4, competition_id = $5, starts_at = $6, ends_at = $7, updated_at = NOW()
-        WHERE id = $8
+        SET title = $1, content = $2, type = $3, is_active = $4, bg_color = $5, text_color = $6, is_marquee = $7, competition_id = $8, starts_at = $9, ends_at = $10, updated_at = NOW()
+        WHERE id = $11
         RETURNING id
-      `, [cleanTitle, cleanContent, cleanType, activeBool, competitionId || null, startsAtDate, endsAtDate, id]);
+      `, [cleanTitle, cleanContent, cleanType, activeBool, cleanBgColor, cleanTextColor, marqueeBool, competitionId || null, startsAtDate, endsAtDate, id]);
 
       if (updateRes.rows.length === 0) {
         return res.status(404).json({ error: "پیام مورد نظر جهت ویرایش یافت نشد." });
@@ -4055,20 +4099,23 @@ app.post('/api/admin/announcements', requireAdminAuth, ensureDatabaseReady, asyn
       savedId = `ANN_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
       await pool.query(`
         INSERT INTO public.home_announcements 
-          (id, title, content, type, is_active, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'admin', NOW(), NOW())
-      `, [savedId, cleanTitle, cleanContent, cleanType, activeBool, competitionId || null, startsAtDate, endsAtDate]);
+          (id, title, content, type, is_active, bg_color, text_color, is_marquee, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'admin', NOW(), NOW())
+      `, [savedId, cleanTitle, cleanContent, cleanType, activeBool, cleanBgColor, cleanTextColor, marqueeBool, competitionId || null, startsAtDate, endsAtDate]);
     }
 
     return res.json({
       success: true,
-      message: activeBool ? "پیام با موفقیت ذخیره و در صفحه اصلی منتشر شد." : "پیام با موفقیت ذخیره شد (غیرفعال).",
+      message: activeBool ? "پیام با موفقیت ذخیره و منتشر شد." : "پیام با موفقیت ذخیره شد (غیرفعال).",
       announcement: {
         id: savedId,
         title: cleanTitle,
         content: cleanContent,
         type: cleanType,
         isActive: activeBool,
+        bgColor: cleanBgColor,
+        textColor: cleanTextColor,
+        isMarquee: marqueeBool,
         competitionId: competitionId || null,
         startsAt: startsAtDate.getTime(),
         endsAt: endsAtDate ? endsAtDate.getTime() : null,

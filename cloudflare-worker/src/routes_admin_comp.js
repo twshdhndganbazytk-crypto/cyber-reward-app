@@ -3,6 +3,15 @@ import { isDatabaseConfigured } from './db.js';
 import { getActiveCompetition, readJsonBody, toMs } from './helpers.js';
 import { buildSelectedUsersExcelBytes, buildUsersExcelBytes, getIranJalaliDateString } from './xlsx.js';
 
+function normalizeHexColor(raw, fallback) {
+  const s = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  if (/^#[0-9A-F]{6}$/.test(s)) return s;
+  if (/^#[0-9A-F]{3}$/.test(s)) {
+    return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  }
+  return fallback;
+}
+
 export async function handleAdminAndCompetitionRoutes(request, env, url, pathname, db) {
   const method = request.method.toUpperCase();
 
@@ -143,6 +152,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
       content: activeAnnRes.content,
       type: activeAnnRes.type,
       isActive: Boolean(activeAnnRes.is_active),
+      bgColor: activeAnnRes.bg_color || '#10B981',
+      textColor: activeAnnRes.text_color || '#FFFFFF',
+      isMarquee: activeAnnRes.is_marquee === undefined || activeAnnRes.is_marquee === null ? true : Boolean(activeAnnRes.is_marquee),
       competitionId: activeAnnRes.competition_id,
       startsAt: toMs(activeAnnRes.starts_at, null),
       endsAt: toMs(activeAnnRes.ends_at, null),
@@ -161,6 +173,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
         content: a.content,
         type: a.type,
         isActive: Boolean(a.is_active),
+        bgColor: a.bg_color || '#10B981',
+        textColor: a.text_color || '#FFFFFF',
+        isMarquee: a.is_marquee === undefined || a.is_marquee === null ? true : Boolean(a.is_marquee),
         competitionId: a.competition_id,
         startsAt: toMs(a.starts_at, null),
         endsAt: toMs(a.ends_at, null),
@@ -639,8 +654,8 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
           params: []
         },
         {
-          sql: `INSERT INTO home_announcements (id, title, content, type, is_active, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
-                VALUES ($1, $2, $3, 'COMPETITION_START', true, $4, $5, $6, 'admin', $5, $5)`,
+          sql: `INSERT INTO home_announcements (id, title, content, type, is_active, bg_color, text_color, is_marquee, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
+                VALUES ($1, $2, $3, 'COMPETITION_START', true, '#10B981', '#FFFFFF', true, $4, $5, $6, 'admin', $5, $5)`,
           params: [newAnnId, annTitle, annBody, newCompId, nowIso, competitionEndDate]
         },
         {
@@ -685,6 +700,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
           content: annBody,
           type: 'COMPETITION_START',
           isActive: true,
+          bgColor: '#10B981',
+          textColor: '#FFFFFF',
+          isMarquee: true,
           endsAt: competitionEndDate ? toMs(competitionEndDate, null) : null
         }
       });
@@ -696,8 +714,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
   // Announcements
   if (method === 'GET' && pathname === '/api/announcement/active') {
     const r = await db.queryOne(
-      `SELECT a.id, a.title, a.content, a.type, a.is_active, a.competition_id,
-              a.starts_at, a.ends_at, a.created_at, a.updated_at, c.title AS competition_title
+      `SELECT a.id, a.title, a.content, a.type, a.is_active,
+              a.bg_color, a.text_color, a.is_marquee,
+              a.competition_id, a.starts_at, a.ends_at, a.created_at, a.updated_at, c.title AS competition_title
        FROM home_announcements a
        LEFT JOIN competitions c ON a.competition_id = c.id
        WHERE a.is_active = true
@@ -719,6 +738,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
         content: r.content,
         type: r.type,
         isActive: Boolean(r.is_active),
+        bgColor: r.bg_color || '#10B981',
+        textColor: r.text_color || '#FFFFFF',
+        isMarquee: r.is_marquee === undefined || r.is_marquee === null ? true : Boolean(r.is_marquee),
         competitionId: r.competition_id,
         competitionTitle: r.competition_title || null,
         startsAt: toMs(r.starts_at, null),
@@ -735,8 +757,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
     if (!auth.ok) return jsonResponse({ error: auth.message }, auth.status);
 
     const results = await db.queryAll(
-      `SELECT a.id, a.title, a.content, a.type, a.is_active, a.competition_id,
-              a.starts_at, a.ends_at, a.created_by, a.created_at, a.updated_at, c.title AS competition_title
+      `SELECT a.id, a.title, a.content, a.type, a.is_active,
+              a.bg_color, a.text_color, a.is_marquee,
+              a.competition_id, a.starts_at, a.ends_at, a.created_by, a.created_at, a.updated_at, c.title AS competition_title
        FROM home_announcements a
        LEFT JOIN competitions c ON a.competition_id = c.id
        ORDER BY a.updated_at DESC LIMIT 50`
@@ -750,6 +773,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
         content: r.content,
         type: r.type,
         isActive: Boolean(r.is_active),
+        bgColor: r.bg_color || '#10B981',
+        textColor: r.text_color || '#FFFFFF',
+        isMarquee: r.is_marquee === undefined || r.is_marquee === null ? true : Boolean(r.is_marquee),
         competitionId: r.competition_id,
         competitionTitle: r.competition_title || null,
         startsAt: toMs(r.starts_at, null),
@@ -768,7 +794,7 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
     const body = await readJsonBody(request);
     if (!body) return jsonResponse({ error: 'فرمت JSON نامعتبر است.' }, 400);
 
-    const { id, title, content, type, isActive, competitionId, startsAt, endsAt } = body;
+    const { id, title, content, type, isActive, competitionId, startsAt, endsAt, bgColor, textColor, isMarquee } = body;
     if (!title || !String(title).trim()) return jsonResponse({ error: 'عنوان پیام نمی‌تواند خالی باشد.' }, 400);
     if (!content || !String(content).trim()) return jsonResponse({ error: 'متن پیام نمی‌تواند خالی باشد.' }, 400);
 
@@ -776,6 +802,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
     const cleanContent = String(content).trim();
     const cleanType = type || 'ANNOUNCEMENT';
     const activeBool = isActive !== false;
+    const cleanBgColor = normalizeHexColor(bgColor, '#10B981');
+    const cleanTextColor = normalizeHexColor(textColor, '#FFFFFF');
+    const marqueeBool = isMarquee !== false;
     const nowIso = new Date().toISOString();
 
     let startsAtIso = nowIso;
@@ -820,15 +849,15 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
     if (id) {
       stmts.push({
         sql: `UPDATE home_announcements
-              SET title = $1, content = $2, type = $3, is_active = $4, competition_id = $5, starts_at = $6, ends_at = $7, updated_at = $8
-              WHERE id = $9`,
-        params: [cleanTitle, cleanContent, cleanType, activeBool, competitionId || null, startsAtIso, endsAtIso, nowIso, savedId]
+              SET title = $1, content = $2, type = $3, is_active = $4, bg_color = $5, text_color = $6, is_marquee = $7, competition_id = $8, starts_at = $9, ends_at = $10, updated_at = $11
+              WHERE id = $12`,
+        params: [cleanTitle, cleanContent, cleanType, activeBool, cleanBgColor, cleanTextColor, marqueeBool, competitionId || null, startsAtIso, endsAtIso, nowIso, savedId]
       });
     } else {
       stmts.push({
-        sql: `INSERT INTO home_announcements (id, title, content, type, is_active, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'admin', $9, $9)`,
-        params: [savedId, cleanTitle, cleanContent, cleanType, activeBool, competitionId || null, startsAtIso, endsAtIso, nowIso]
+        sql: `INSERT INTO home_announcements (id, title, content, type, is_active, bg_color, text_color, is_marquee, competition_id, starts_at, ends_at, created_by, created_at, updated_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'admin', $12, $12)`,
+        params: [savedId, cleanTitle, cleanContent, cleanType, activeBool, cleanBgColor, cleanTextColor, marqueeBool, competitionId || null, startsAtIso, endsAtIso, nowIso]
       });
     }
 
@@ -843,6 +872,9 @@ export async function handleAdminAndCompetitionRoutes(request, env, url, pathnam
         content: cleanContent,
         type: cleanType,
         isActive: activeBool,
+        bgColor: cleanBgColor,
+        textColor: cleanTextColor,
+        isMarquee: marqueeBool,
         competitionId: competitionId || null,
         startsAt: toMs(startsAtIso, Date.now()),
         endsAt: endsAtIso ? toMs(endsAtIso, null) : null,

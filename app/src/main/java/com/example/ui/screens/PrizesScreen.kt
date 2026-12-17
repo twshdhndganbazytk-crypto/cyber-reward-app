@@ -33,9 +33,10 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -100,7 +101,23 @@ fun PrizesScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             LuxuryTopBar(
                 title = "جایزه دوره",
-                onBack = onBack
+                onBack = onBack,
+                trailingContent = {
+                    IconButton(
+                        onClick = { viewModel.loadRewardsData() },
+                        enabled = !uiState.isRewardsLoading,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("prizes_refresh_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "به‌روزرسانی جایزه دوره",
+                            tint = if (uiState.isRewardsLoading) TextMuted else GoldLight,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
             )
 
             Box(
@@ -145,14 +162,8 @@ fun PrizesScreen(
                         }
 
                         SingleGiftBannerCard(
-                            heroTitle = banner.heroTitle.ifBlank { "اینترنت ۲۰ گیگابایتی هدیه دوره جاری" },
-                            heroSubtitle = banner.heroSubtitle.ifBlank {
-                                "هدیه ویژه برای نفرات برتر جدول رتبه‌بندی"
-                            },
+                            heroTitle = banner.heroTitle.ifBlank { "جایزه ویژه دوره جاری" },
                             heroBannerUrl = banner.heroBannerUrl,
-                            termsText = banner.termsText.ifBlank {
-                                "اهدای هدیه در پایان دوره بدون کسر امتیاز انجام می‌شود."
-                            },
                             isActive = banner.isActive
                         )
 
@@ -364,9 +375,7 @@ private fun PrizeGuideStepRow(
 @Composable
 fun SingleGiftBannerCard(
     heroTitle: String,
-    heroSubtitle: String,
     heroBannerUrl: String,
-    termsText: String,
     isActive: Boolean
 ) {
     val context = LocalContext.current
@@ -434,36 +443,9 @@ fun SingleGiftBannerCard(
             Text(
                 text = heroTitle,
                 style = MaterialTheme.typography.headlineSmall,
-                color = WarmWhite
+                color = WarmWhite,
+                modifier = Modifier.testTag("gift_banner_caption")
             )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = heroSubtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
-            )
-
-            if (termsText.isNotBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                LuxuryHairlineDivider()
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Verified,
-                        contentDescription = null,
-                        tint = GoldLight,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = termsText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = WarmWhite.copy(alpha = 0.88f)
-                    )
-                }
-            }
         }
     }
 }
@@ -533,27 +515,13 @@ fun AdminGiftBannerEditCard(
                 LuxuryTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = "عنوان بنر جایزه"
-                )
-                LuxuryTextField(
-                    value = subtitle,
-                    onValueChange = { subtitle = it },
-                    label = "توضیح کوتاه",
-                    singleLine = false,
-                    maxLines = 3
+                    label = "متن زیر تصویر بنر جایزه"
                 )
                 LuxuryTextField(
                     value = bannerUrl,
                     onValueChange = { bannerUrl = it },
-                    label = "نشانی تصویر بنر",
+                    label = "نشانی آنلاین تصویر بنر",
                     isLtrContent = true
-                )
-                LuxuryTextField(
-                    value = terms,
-                    onValueChange = { terms = it },
-                    label = "شرایط و توضیحات تکمیلی",
-                    singleLine = false,
-                    maxLines = 3
                 )
 
                 Row(

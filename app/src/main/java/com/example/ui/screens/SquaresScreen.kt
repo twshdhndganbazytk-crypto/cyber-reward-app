@@ -1,9 +1,17 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,12 +33,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -42,20 +52,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.AdSquare
@@ -206,6 +225,12 @@ fun SquaresScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
+
+            // Admin-configured scrolling colored announcement box directly above the 100 ad squares
+            SquaresMarqueeBanner(
+                announcement = announcement,
+                modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 2.dp)
+            )
 
             // Clean, Uncluttered 100-Squares Grid
             BoxWithConstraints(
@@ -387,6 +412,132 @@ fun SquareCard(
                         textAlign = TextAlign.Center
                     )
                 }
+            }
+        }
+    }
+}
+
+private fun parseHexColorOrDefault(rawHex: String?, fallback: Color): Color {
+    val trimmed = rawHex?.trim().orEmpty()
+    if (trimmed.isEmpty()) return fallback
+    return try {
+        Color(android.graphics.Color.parseColor(trimmed))
+    } catch (_: Exception) {
+        fallback
+    }
+}
+
+@Composable
+fun SquaresMarqueeBanner(
+    announcement: HomeAnnouncement?,
+    modifier: Modifier = Modifier
+) {
+    if (announcement == null || !announcement.isActive) return
+    val displayText = announcement.content.ifBlank { announcement.title }.trim()
+    if (displayText.isEmpty()) return
+
+    val bgColor = remember(announcement.bgColor) {
+        parseHexColorOrDefault(announcement.bgColor, Color(0xFF10B981))
+    }
+    val defaultTextColor = if (bgColor.luminance() > 0.6f) Color(0xFF0F172A) else Color.White
+    val textColor = remember(announcement.textColor, bgColor) {
+        parseHexColorOrDefault(announcement.textColor, defaultTextColor)
+    }
+    val borderColor = remember(bgColor) {
+        if (bgColor.luminance() > 0.72f) Color(0xFFCBD5E1) else Color.White.copy(alpha = 0.25f)
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("squares_marquee_banner"),
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+        border = BorderStroke(1.2.dp, borderColor),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Campaign,
+                contentDescription = "اطلاعیه",
+                tint = textColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+
+            if (announcement.isMarquee) {
+                var containerWidthPx by remember { mutableIntStateOf(0) }
+                var textWidthPx by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current.density.coerceAtLeast(1f)
+                val durationMs = remember(containerWidthPx, textWidthPx, density) {
+                    val totalDp = (containerWidthPx + textWidthPx) / density
+                    (totalDp / 52f * 1000f).toInt().coerceIn(5000, 24000)
+                }
+                val infiniteTransition = rememberInfiniteTransition(label = "squares_marquee_transition")
+                val progress by infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = durationMs, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                        initialStartOffset = StartOffset(durationMs / 3, StartOffsetType.FastForward)
+                    ),
+                    label = "squares_marquee_progress"
+                )
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clipToBounds()
+                            .onSizeChanged { containerWidthPx = it.width },
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                                .graphicsLayer {
+                                    if (containerWidthPx > 0 && textWidthPx > 0) {
+                                        val startX = -textWidthPx.toFloat()
+                                        val endX = containerWidthPx.toFloat()
+                                        translationX = startX + progress * (endX - startX)
+                                    }
+                                }
+                        ) {
+                            Text(
+                                text = displayText,
+                                color = textColor,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .onSizeChanged { textWidthPx = it.width }
+                                    .testTag("squares_marquee_text")
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = displayText,
+                    color = textColor,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    ),
+                    maxLines = 2,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("squares_marquee_text")
+                )
             }
         }
     }

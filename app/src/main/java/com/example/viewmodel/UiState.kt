@@ -28,7 +28,7 @@ data class AuthUiState(
     val firstName: String = "",
     val lastName: String = "",
     val phoneNumber: String = "",
-    val password: String = "2026",
+    val password: String = "",
     val authMode: AuthMode = AuthMode.DIRECT,
     val otpCode: String = "",
     val isOtpSent: Boolean = false,

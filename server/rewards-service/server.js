@@ -234,6 +234,10 @@ rewardsRouter.get('/categories', async (req, res) => {
 });
 
 rewardsRouter.get('/appearance', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
   if (!pool) {
     return res.status(503).json({ success: false, message: 'اتصال به پایگاه داده برقرار نیست.' });
   }

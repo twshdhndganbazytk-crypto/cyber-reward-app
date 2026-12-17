@@ -137,7 +137,10 @@ data class HomeAnnouncement(
     val startsAtMs: Long? = null,
     val endsAtMs: Long? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
-    val updatedAtMs: Long = System.currentTimeMillis()
+    val updatedAtMs: Long = System.currentTimeMillis(),
+    val bgColor: String = "#10B981",
+    val textColor: String = "#FFFFFF",
+    val isMarquee: Boolean = true
 ) {
     val remainingMs: Long?
         get() = endsAtMs?.let { (it - System.currentTimeMillis()).coerceAtLeast(0L) }

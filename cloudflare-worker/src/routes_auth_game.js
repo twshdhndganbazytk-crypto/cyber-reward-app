@@ -1193,22 +1193,15 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
                 COALESCE(s.total_score, u.total_score, 0) AS ts, u.created_at
          FROM users u
          LEFT JOIN user_scores s ON u.id = s.user_id
-         ORDER BY ts DESC, u.created_at ASC
+         ORDER BY ts DESC, u.created_at ASC, u.id ASC
          LIMIT 100`
       );
     } catch (err) {
-      console.warn('[Leaderboard Query Fallback 1]', err);
-      try {
-        results = await db.queryAll(
-          `SELECT id AS user_id, first_name, last_name, total_score AS ts, created_at
-           FROM users
-           ORDER BY ts DESC
-           LIMIT 100`
-        );
-      } catch (err2) {
-        console.warn('[Leaderboard Query Fallback 2]', err2);
-        results = [];
-      }
+      console.error('[Leaderboard Query Error]', err);
+      return jsonResponse({ error: 'خطا در دریافت جدول امتیازات از پایگاه داده.' }, 500, {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache'
+      });
     }
 
     const leaderboard = (results || []).map((row, index) => {
@@ -1221,7 +1214,10 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
       };
     });
 
-    return jsonResponse({ leaderboard });
+    return jsonResponse({ leaderboard }, 200, {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      Pragma: 'no-cache'
+    });
   }
 
   // 14. POST /api/user/feedback (Single Atomic Transaction)
