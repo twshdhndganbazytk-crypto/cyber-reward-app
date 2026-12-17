@@ -1,0 +1,235 @@
+package com.example.data.local
+
+import android.content.Context
+import android.content.SharedPreferences
+
+class PreferencesManager(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("reqabat_preferences", Context.MODE_PRIVATE)
+
+    companion object {
+        private const val KEY_IS_LOGGED_IN = "is_logged_in"
+        private const val KEY_USER_ID = "user_id"
+        private const val KEY_FIRST_NAME = "first_name"
+        private const val KEY_LAST_NAME = "last_name"
+        private const val KEY_PHONE = "phone_number"
+        private const val KEY_AUTH_TOKEN = "auth_token"
+        private const val KEY_TOTAL_SCORE = "total_score"
+        private const val KEY_TAPSELL_KEY = "tapsell_app_key"
+        private const val KEY_TAPSELL_ZONE = "tapsell_rewarded_zone"
+        private const val KEY_SERVER_URL = "server_api_url"
+        private const val KEY_ADMIN_PIN = "admin_security_pin"
+        private const val KEY_USE_TEST_ADS = "use_test_ads_mode"
+        private const val KEY_SUPABASE_URL = "supabase_url"
+        private const val KEY_SUPABASE_ANON_KEY = "supabase_anon_key"
+
+        const val KEY_FEEDBACK_SHOWN = "feedback_dialog_shown"
+        const val KEY_FEEDBACK_REWARDED = "feedback_reward_claimed"
+
+        // Official Tapsell Plus Developer / Testing Credentials (Fallback if unconfigured)
+        const val DEFAULT_TAPSELL_KEY = "alsoatsrtrotpqacegkehkaiieckldhrgsbspqtgqnbrrfccrtbdomgjtahflchkqtqosa"
+        const val DEFAULT_REWARDED_ZONE = "5cfaa802e8d17f0001ffb28e"
+        val DEFAULT_SERVER_URL: String
+            get() = com.example.data.remote.ApiConfig.ACTIVE_BASE_URL
+        const val DEFAULT_ADMIN_PIN = ""
+        const val DEFAULT_SUPABASE_URL = ""
+        const val DEFAULT_SUPABASE_ANON_KEY = ""
+    }
+
+    var supabaseUrl: String
+        get() = prefs.getString(KEY_SUPABASE_URL, DEFAULT_SUPABASE_URL) ?: DEFAULT_SUPABASE_URL
+        set(value) = prefs.edit().putString(KEY_SUPABASE_URL, value).apply()
+
+    var supabaseAnonKey: String
+        get() = prefs.getString(KEY_SUPABASE_ANON_KEY, DEFAULT_SUPABASE_ANON_KEY) ?: DEFAULT_SUPABASE_ANON_KEY
+        set(value) = prefs.edit().putString(KEY_SUPABASE_ANON_KEY, value).apply()
+
+    var isLoggedIn: Boolean
+        get() = prefs.getBoolean(KEY_IS_LOGGED_IN, false)
+        set(value) = prefs.edit().putBoolean(KEY_IS_LOGGED_IN, value).apply()
+
+    var userId: String
+        get() = prefs.getString(KEY_USER_ID, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_USER_ID, value).apply()
+
+    var firstName: String
+        get() = prefs.getString(KEY_FIRST_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_FIRST_NAME, value).apply()
+
+    var lastName: String
+        get() = prefs.getString(KEY_LAST_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_NAME, value).apply()
+
+    var phoneNumber: String
+        get() = prefs.getString(KEY_PHONE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_PHONE, value).apply()
+
+    var authToken: String
+        get() = prefs.getString(KEY_AUTH_TOKEN, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_AUTH_TOKEN, value).apply()
+
+    var totalScore: Int
+        get() = prefs.getInt(KEY_TOTAL_SCORE, 0)
+        set(value) = prefs.edit().putInt(KEY_TOTAL_SCORE, value).apply()
+
+    var tapsellAppKey: String
+        get() {
+            val v = prefs.getString(KEY_TAPSELL_KEY, DEFAULT_TAPSELL_KEY) ?: DEFAULT_TAPSELL_KEY
+            return if (v.isNotBlank() && !v.contains("your_tapsell") && !v.contains("placeholder")) v else DEFAULT_TAPSELL_KEY
+        }
+        set(value) = prefs.edit().putString(KEY_TAPSELL_KEY, value).apply()
+
+    var tapsellRewardedZone: String
+        get() {
+            val v = prefs.getString(KEY_TAPSELL_ZONE, DEFAULT_REWARDED_ZONE) ?: DEFAULT_REWARDED_ZONE
+            return if (v.isNotBlank() && !v.contains("your_tapsell") && !v.contains("placeholder")) v else DEFAULT_REWARDED_ZONE
+        }
+        set(value) = prefs.edit().putString(KEY_TAPSELL_ZONE, value).apply()
+
+    var serverUrl: String
+        get() {
+            val raw = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
+            val normalized = com.example.data.remote.ApiConfig.normalizeConfiguredServerUrl(raw)
+            if (normalized != raw.trimEnd('/')) {
+                prefs.edit().putString(KEY_SERVER_URL, normalized).apply()
+            }
+            return normalized
+        }
+        set(value) {
+            val normalized = com.example.data.remote.ApiConfig.normalizeConfiguredServerUrl(value)
+            prefs.edit().putString(KEY_SERVER_URL, normalized).apply()
+        }
+
+    var adminPin: String
+        get() = prefs.getString(KEY_ADMIN_PIN, DEFAULT_ADMIN_PIN) ?: DEFAULT_ADMIN_PIN
+        set(value) = prefs.edit().putString(KEY_ADMIN_PIN, value).apply()
+
+    var useTestAds: Boolean
+        get() = false // Production release mode: real Tapsell ads active
+        set(value) { prefs.edit().putBoolean(KEY_USE_TEST_ADS, false).apply() }
+
+    var isFeedbackShown: Boolean
+        get() {
+            val currentUid = userId
+            return if (currentUid.isNotBlank()) {
+                prefs.getBoolean("feedback_dialog_shown_$currentUid", prefs.getBoolean(KEY_FEEDBACK_SHOWN, false))
+            } else {
+                prefs.getBoolean(KEY_FEEDBACK_SHOWN, false)
+            }
+        }
+        set(value) {
+            val currentUid = userId
+            val edit = prefs.edit().putBoolean(KEY_FEEDBACK_SHOWN, value)
+            if (currentUid.isNotBlank()) {
+                edit.putBoolean("feedback_dialog_shown_$currentUid", value)
+            }
+            edit.apply()
+        }
+
+    var isFeedbackRewarded: Boolean
+        get() {
+            val currentUid = userId
+            return if (currentUid.isNotBlank()) {
+                prefs.getBoolean("feedback_reward_claimed_$currentUid", prefs.getBoolean(KEY_FEEDBACK_REWARDED, false))
+            } else {
+                prefs.getBoolean(KEY_FEEDBACK_REWARDED, false)
+            }
+        }
+        set(value) {
+            val currentUid = userId
+            val edit = prefs.edit().putBoolean(KEY_FEEDBACK_REWARDED, value)
+            if (currentUid.isNotBlank()) {
+                edit.putBoolean("feedback_reward_claimed_$currentUid", value)
+            }
+            edit.apply()
+        }
+
+    fun saveUserSession(
+        id: String,
+        first: String,
+        last: String,
+        phone: String,
+        token: String,
+        score: Int
+    ) {
+        prefs.edit()
+            .putBoolean(KEY_IS_LOGGED_IN, true)
+            .putString(KEY_USER_ID, id)
+            .putString(KEY_FIRST_NAME, first)
+            .putString(KEY_LAST_NAME, last)
+            .putString(KEY_PHONE, phone)
+            .putString(KEY_AUTH_TOKEN, token)
+            .putInt(KEY_TOTAL_SCORE, score)
+            .apply()
+    }
+
+    fun saveMembershipSession(panelType: String, multiplier: Int) {
+        prefs.edit()
+            .putString("panel_type", panelType)
+            .putInt("multiplier", multiplier)
+            .apply()
+    }
+
+    var cachedAnnouncementJson: String
+        get() = prefs.getString("cached_announcement_json", "") ?: ""
+        set(value) = prefs.edit().putString("cached_announcement_json", value).apply()
+
+    var cachedLoginNotificationJson: String
+        get() = prefs.getString("cached_login_notification_json", "") ?: ""
+        set(value) = prefs.edit().putString("cached_login_notification_json", value).apply()
+
+    var cachedAdBannersJson: String
+        get() = prefs.getString("cached_ad_banners_json", "") ?: ""
+        set(value) = prefs.edit().putString("cached_ad_banners_json", value).apply()
+
+    var cachedAdBannersClockOffsetMs: Long
+        get() = prefs.getLong("cached_ad_banners_clock_offset_ms", 0L)
+        set(value) = prefs.edit().putLong("cached_ad_banners_clock_offset_ms", value).apply()
+
+    var notificationsEnabled: Boolean
+        get() = prefs.getBoolean("notifications_enabled", true)
+        set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()
+
+    var lastAppForegroundAtMs: Long
+        get() = prefs.getLong("last_app_foreground_at_ms", 0L)
+        set(value) = prefs.edit().putLong("last_app_foreground_at_ms", value).apply()
+
+    var lastAppBackgroundAtMs: Long
+        get() = prefs.getLong("last_app_background_at_ms", 0L)
+        set(value) = prefs.edit().putLong("last_app_background_at_ms", value).apply()
+
+    var wasOfflineSinceLastVisit: Boolean
+        get() = prefs.getBoolean("was_offline_since_last_visit", false)
+        set(value) = prefs.edit().putBoolean("was_offline_since_last_visit", value).apply()
+
+    var lastReminderShownAtMs: Long
+        get() = prefs.getLong("last_reminder_shown_at_ms", 0L)
+        set(value) = prefs.edit().putLong("last_reminder_shown_at_ms", value).apply()
+
+    var lastReminderMessageIndex: Int
+        get() = prefs.getInt("last_reminder_message_index", -1)
+        set(value) = prefs.edit().putInt("last_reminder_message_index", value).apply()
+
+    var networkPendingIntentRegisteredAtMs: Long
+        get() = prefs.getLong("network_pending_intent_registered_at_ms", 0L)
+        set(value) = prefs.edit().putLong("network_pending_intent_registered_at_ms", value).apply()
+
+    fun clearSession() {
+        prefs.edit()
+            .putBoolean(KEY_IS_LOGGED_IN, false)
+            .putString(KEY_USER_ID, "")
+            .putString(KEY_FIRST_NAME, "")
+            .putString(KEY_LAST_NAME, "")
+            .putString(KEY_PHONE, "")
+            .putString(KEY_AUTH_TOKEN, "")
+            .putInt(KEY_TOTAL_SCORE, 0)
+            .putBoolean(KEY_FEEDBACK_SHOWN, false)
+            .putBoolean(KEY_FEEDBACK_REWARDED, false)
+            .putBoolean("notifications_enabled", true)
+            .putBoolean("was_offline_since_last_visit", false)
+            .putLong("last_reminder_shown_at_ms", 0L)
+            .putString("panel_type", "free")
+            .putInt("multiplier", 1)
+            .apply()
+    }
+}

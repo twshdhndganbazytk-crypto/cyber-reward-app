@@ -1,0 +1,92 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "reward-app-backend",
+  "account_id": "79aade4509d9b01b5e34f54abc60b488",
+  "main": "cloudflare-worker/src/index.js",
+  "compatibility_date": "2026-03-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  // پایگاه داده عملیاتی این پروژه به Neon PostgreSQL مهاجرت کرده است.
+  // رشته اتصال DATABASE_URL را از طریق Secret کلادفلر تنظیم کنید:
+  //   npx wrangler secret put DATABASE_URL -e test
+  //   npx wrangler secret put DATABASE_URL -e production
+  // همچنین متغیر ADMIN_KEY (و در صورت نیاز KAVENEGAR_API_KEY و MYKET_PUBLIC_KEY) را با secret put ثبت کنید.
+  "assets": {
+    "directory": "server/public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*",
+      "/health",
+      "/uploads/*",
+      "/admin",
+      "/admin/*"
+    ]
+  },
+  // پس از ساخت واقعی Bucket در Cloudflare R2 (مثلاً: npx wrangler r2 bucket create reward-app-banners)،
+  // بخش زیر را از حالت کامنت خارج کنید تا آپلود تصاویر بنرها روی R2 فعال شود:
+  // "r2_buckets": [
+  //   {
+  //     "binding": "BANNERS_BUCKET",
+  //     "bucket_name": "reward-app-banners"
+  //   }
+  // ],
+  "vars": {
+    "NODE_ENV": "production",
+    "ENVIRONMENT": "test"
+  },
+  "env": {
+    "test": {
+      "name": "reward-app-backend-test",
+      "account_id": "79aade4509d9b01b5e34f54abc60b488",
+      "workers_dev": true,
+      "routes": [
+        {
+          "pattern": "api-test.kalametgame.ir",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "server/public",
+        "binding": "ASSETS",
+        "run_worker_first": [
+          "/api/*",
+          "/health",
+          "/uploads/*",
+          "/admin",
+          "/admin/*"
+        ]
+      },
+      "vars": {
+        "NODE_ENV": "test",
+        "ENVIRONMENT": "test"
+      }
+    },
+    "production": {
+      "name": "reward-app-backend",
+      "account_id": "79aade4509d9b01b5e34f54abc60b488",
+      "routes": [
+        {
+          "pattern": "api.kalametgame.ir",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "server/public",
+        "binding": "ASSETS",
+        "run_worker_first": [
+          "/api/*",
+          "/health",
+          "/uploads/*",
+          "/admin",
+          "/admin/*"
+        ]
+      },
+      "vars": {
+        "NODE_ENV": "production",
+        "ENVIRONMENT": "production"
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Base config: Cleartext traffic is strictly disabled, system CA certificates trusted -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Specific configuration for Cloudflare Workers test & production domains -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">api-test.kalametgame.ir</domain>
+        <domain includeSubdomains="true">api.kalametgame.ir</domain>
+        <domain includeSubdomains="true">kalametgame.ir</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

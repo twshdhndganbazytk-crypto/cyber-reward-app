@@ -1,0 +1,62 @@
+<resources>
+    <string name="app_name">تبلیغ ببین جایزه ببر</string>
+    <string name="app_full_title">رقابت کن، جایزه ببر</string>
+    <string name="slogan">باشگاه رقابت روزانه، امتیازآفرینی هدفمند و دریافت جوایز ارزنده</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">خانه</string>
+    <string name="nav_squares">۱۰۰ مربع</string>
+    <string name="nav_leaderboard">رتبه‌بندی</string>
+    <string name="nav_prizes">جوایز</string>
+    <string name="nav_store">فروشگاه</string>
+    <string name="nav_profile">پروفایل</string>
+    <string name="nav_support">پشتیبانی</string>
+
+    <!-- Auth -->
+    <string name="register_title">ورود و عضویت در باشگاه رقابت</string>
+    <string name="login_title">ورود به حساب کاربری</string>
+    <string name="first_name">نام</string>
+    <string name="last_name">نام خانوادگی</string>
+    <string name="phone_number">شماره تلفن همراه</string>
+    <string name="phone_hint">مثال: 09351234567</string>
+    <string name="otp_code">کد تأیید پیامکی</string>
+    <string name="otp_hint">کد ۵ رقمی</string>
+    <string name="send_otp">ارسال کد تأیید</string>
+    <string name="verify_and_continue">تأیید و ورود به حساب</string>
+    <string name="resend_otp">ارسال مجدد کد</string>
+    <string name="logout">خروج از حساب کاربری</string>
+    <string name="logout_confirm">آیا اطمینان دارید که می‌خواهید از حساب کاربری خود خارج شوید؟</string>
+
+    <!-- Irancell Exclusive Notice -->
+    <string name="irancell_badge_title">سرویس اختصاصی مشترکین ایرانسل</string>
+    <string name="irancell_literary_title">باشگاه ویژه مشترکان ارجمند ایرانسل</string>
+    <string name="irancell_literary_desc">این سامانه به‌صورت اختصاصی برای مشارکت، رقابت روزانه و بهره‌مندی مشترکان گرامی شبکه ایرانسل طراحی شده است.</string>
+    <string name="irancell_data_requirement_title">اتصال از طریق اینترنت همراه ایرانسل</string>
+    <string name="irancell_data_requirement_desc">برای احراز هویت دقیق و ثبت بدون خطای امتیازها، لطفاً از خاموش بودن فیلترشکن و اتصال مستقیم به اینترنت همراه ایرانسل اطمینان حاصل کنید.</string>
+    <string name="irancell_wifi_warning">برای پایداری اتصال، وای‌فای را خاموش کرده و از داده همراه سیم‌کارت ایرانسل استفاده نمایید.</string>
+    <string name="irancell_phone_hint">شماره همراه ایرانسل (093x / 090x / 099x)</string>
+    <string name="irancell_support_note">اعتبارسنجی ورود و اهدای جوایز صرفاً با سیم‌کارت فعال ایرانسل انجام می‌شود.</string>
+
+    <!-- Errors and Validations -->
+    <string name="err_empty_name">لطفاً نام خود را وارد نمایید.</string>
+    <string name="err_empty_family">لطفاً نام خانوادگی خود را وارد نمایید.</string>
+    <string name="err_invalid_phone">شماره همراه واردشده معتبر نیست؛ باید ۱۱ رقم بوده و با ۰۹ آغاز شود.</string>
+    <string name="err_invalid_otp">کد تأیید واردشده معتبر نیست. لطفاً کد صحیح را وارد کنید.</string>
+    <string name="err_network">ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت خود را بررسی کرده و دوباره تلاش کنید.</string>
+    <string name="err_ad_failed">در حال حاضر امکان بارگذاری ویدیو فراهم نشد. لطفاً چند لحظه دیگر مجدداً تلاش کنید.</string>
+    <string name="err_ad_cancelled">ویدیو پیش از پایان بسته شد؛ برای ثبت امتیاز لازم است مشاهده تا انتها ادامه یابد.</string>
+    <string name="err_duplicate_square">امتیاز این مربع در دوره جاری پیش‌تر در حساب شما ثبت شده است.</string>
+    <string name="err_cycle_reset">دوره ۲۴ ساعته جدید آغاز شد و جدول ۱۰۰ مربع بازنشانی گردید.</string>
+
+    <!-- Squares & Ads -->
+    <string name="squares_title">جدول ۱۰۰ مربع جایزه‌دار</string>
+    <string name="square_status_ready">آماده مشاهده</string>
+    <string name="square_status_loading">در حال آماده‌سازی…</string>
+    <string name="square_status_playing">در حال نمایش…</string>
+    <string name="square_status_completed">تکمیل‌شده</string>
+    <string name="square_status_failed">تلاش مجدد</string>
+    <string name="reward_awarded">۱ امتیاز جدید با موفقیت در حساب شما ثبت شد.</string>
+    <string name="all_squares_completed">تبریک! تمام ۱۰۰ مربع این دوره با موفقیت تکمیل شد.</string>
+    <string name="cycle_countdown_prefix">زمان تا بازنشانی روزانه:</string>
+    <string name="daily_limit_info">ظرفیت روزانه: ۱۰۰ مربع در هر چرخه ۲۴ ساعته</string>
+</resources>

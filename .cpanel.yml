@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - /bin/mkdir -p /home/kalametg/reward-backend
+    - rsync -av --exclude='.env' --exclude='node_modules/' --exclude='.git/' ./reward-backend/ /home/kalametg/reward-backend/
