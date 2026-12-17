@@ -56,6 +56,7 @@ app.get('/', (req, res) => {
     runtime: isWorker ? 'cloudflare-workers' : 'nodejs',
     endpoints: {
       health: '/api/health',
+      dbHealth: '/api/health/db',
       d1Health: '/api/health/d1'
     },
     timestamp: Date.now()
@@ -1187,15 +1188,15 @@ app.get(['/health', '/api/health'], async (req, res) => {
   });
 });
 
-// Dedicated Cloudflare D1 Connectivity Check Endpoint (runs SELECT 1)
-app.get(['/health/d1', '/api/health/d1'], async (req, res) => {
+// Dedicated Neon PostgreSQL / Database Connectivity & Schema Check Endpoint
+app.get(['/health/db', '/api/health/db', '/health/pg', '/api/health/pg', '/health/d1', '/api/health/d1'], async (req, res) => {
   if (!pool) {
     return res.status(503).json({
       success: false,
-      status: 'error',
+      status: 'disconnected',
       d1Connected: false,
-      binding: 'DB',
-      error: 'Database pool / D1 binding (env.DB) is not initialized.',
+      database: DATABASE_URL ? 'neon-postgresql' : 'unconfigured',
+      error: 'DATABASE_URL is not configured or database pool is not initialized.',
       timestamp: Date.now()
     });
   }
@@ -1211,13 +1212,37 @@ app.get(['/health/d1', '/api/health/d1'], async (req, res) => {
   try {
     const result = await pool.query('SELECT 1 AS ok');
     isDbConnected = true;
+
+    let tablesCount = 0;
+    let missingTables = [];
+    if (!pool.isD1) {
+      try {
+        const tblRes = await pool.query(
+          `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
+        );
+        const existing = new Set((tblRes.rows || []).map((r) => r.table_name));
+        const required = [
+          'users', 'user_scores', 'daily_cycles', 'square_states', 'ad_sessions',
+          'user_memberships', 'purchases', 'competitions', 'competition_archives',
+          'competition_logs', 'home_announcements', 'support_tickets', 'support_messages',
+          'store_products', 'user_entitlements', 'reward_categories', 'rewards',
+          'reward_appearance', 'reward_claims', 'login_notification_settings',
+          'ad_banners', 'user_feedback', 'otp_codes', 'rate_limits',
+          'competition_locks', 'banner_event_dedup'
+        ];
+        tablesCount = existing.size;
+        missingTables = required.filter((t) => !existing.has(t));
+      } catch (_tblErr) {}
+    }
+
     return res.status(200).json({
-      success: true,
-      status: 'ok',
+      success: missingTables.length === 0,
+      status: missingTables.length === 0 ? 'connected' : 'schema_incomplete',
       d1Connected: true,
-      adapter: pool.isD1 ? 'cloudflare-d1' : 'sql-pool',
-      binding: 'DB',
-      databaseName: 'reward-app-db',
+      adapter: pool.isD1 ? 'cloudflare-d1' : 'neon-postgresql',
+      database: pool.isD1 ? 'reward-app-db' : 'neon-postgresql',
+      tablesCount,
+      missingTables,
       query: 'SELECT 1 AS ok',
       result: result && Array.isArray(result.rows) && result.rows.length > 0 ? result.rows[0] : { ok: 1 },
       latencyMs: Date.now() - startedAt,
@@ -1225,14 +1250,13 @@ app.get(['/health/d1', '/api/health/d1'], async (req, res) => {
     });
   } catch (err) {
     isDbConnected = false;
-    console.error('[D1 Health Check Error]', err && err.stack ? err.stack : err);
+    console.error('[DB Health Check Error]', err && err.stack ? err.stack : err);
     return res.status(503).json({
       success: false,
       status: 'error',
       d1Connected: false,
-      adapter: pool.isD1 ? 'cloudflare-d1' : 'sql-pool',
-      binding: 'DB',
-      error: err && err.message ? err.message : 'D1 query failed',
+      adapter: pool.isD1 ? 'cloudflare-d1' : 'neon-postgresql',
+      error: err && err.message ? err.message : 'Database query failed',
       latencyMs: Date.now() - startedAt,
       timestamp: Date.now()
     });
