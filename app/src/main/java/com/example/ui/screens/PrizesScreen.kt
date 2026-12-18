@@ -1,10 +1,8 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,54 +13,34 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.example.R
-import com.example.data.remote.ApiConfig
-import com.example.model.RewardAppearanceConfig
 import com.example.model.RewardClaimRecord
 import com.example.ui.components.FeedbackTone
 import com.example.ui.components.LuxuryBadge
@@ -72,9 +50,7 @@ import com.example.ui.components.LuxuryFeedbackBanner
 import com.example.ui.components.LuxuryHairlineDivider
 import com.example.ui.components.LuxuryHighlightCard
 import com.example.ui.components.LuxuryLoadingState
-import com.example.ui.components.LuxuryPrimaryButton
 import com.example.ui.components.LuxuryScreenCanvas
-import com.example.ui.components.LuxuryTextField
 import com.example.ui.components.LuxuryTopBar
 import com.example.ui.components.toPersianDigits
 import com.example.ui.theme.*
@@ -150,22 +126,7 @@ fun PrizesScreen(
                             onDismiss = { viewModel.clearRewardsMessages() }
                         )
 
-                        val banner = uiState.rewardAppearance
-
-                        if (uiState.currentUser?.isAdmin == true) {
-                            AdminGiftBannerEditCard(
-                                appearance = banner,
-                                onSave = { title, desc, url, active, terms ->
-                                    viewModel.updateGiftBanner(title, desc, url, active, terms)
-                                }
-                            )
-                        }
-
-                        SingleGiftBannerCard(
-                            heroTitle = banner.heroTitle.ifBlank { "جایزه ویژه دوره جاری" },
-                            heroBannerUrl = banner.heroBannerUrl,
-                            isActive = banner.isActive
-                        )
+                        SingleGiftBannerCard()
 
                         // Concise 3-Step Overview
                         LuxuryCard(
@@ -374,16 +335,8 @@ private fun PrizeGuideStepRow(
 
 @Composable
 fun SingleGiftBannerCard(
-    heroTitle: String,
-    heroBannerUrl: String,
-    isActive: Boolean
+    heroTitle: String = "جایزه ویژه دوره جاری"
 ) {
-    val context = LocalContext.current
-    val imageModel: Any = remember(heroBannerUrl) {
-        val resolved = ApiConfig.resolveBackendAssetUrl(heroBannerUrl)
-        if (resolved.isNotBlank()) resolved else R.drawable.banner_rewards_20gb
-    }
-
     LuxuryHighlightCard(
         modifier = Modifier.testTag("gift_banner_card"),
         contentPadding = PaddingValues(0.dp)
@@ -391,18 +344,12 @@ fun SingleGiftBannerCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1536f / 1024f)
+                .aspectRatio(1916f / 821f)
                 .background(ObsidianBlack),
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(imageModel)
-                    .crossfade(true)
-                    .placeholder(R.drawable.banner_rewards_20gb)
-                    .error(R.drawable.banner_rewards_20gb)
-                    .fallback(R.drawable.banner_rewards_20gb)
-                    .build(),
+            Image(
+                painter = painterResource(id = R.drawable.banner_gift_fixed),
                 contentDescription = heroTitle,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
@@ -411,11 +358,11 @@ fun SingleGiftBannerCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(52.dp)
                     .align(Alignment.BottomCenter)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, CharcoalSurface.copy(alpha = 0.88f))
+                            listOf(Color.Transparent, CharcoalSurface.copy(alpha = 0.85f))
                         )
                     )
             )
@@ -426,9 +373,9 @@ fun SingleGiftBannerCard(
                     .padding(14.dp)
             ) {
                 LuxuryBadge(
-                    text = if (isActive) "جایزه فعال" else "در حال به‌روزرسانی",
-                    icon = if (isActive) Icons.Rounded.CardGiftcard else Icons.Rounded.HourglassEmpty,
-                    tone = if (isActive) LuxuryBadgeTone.GOLD else LuxuryBadgeTone.NEUTRAL
+                    text = "جایزه فعال",
+                    icon = Icons.Rounded.CardGiftcard,
+                    tone = LuxuryBadgeTone.GOLD
                 )
             }
         }
@@ -446,124 +393,6 @@ fun SingleGiftBannerCard(
                 color = WarmWhite,
                 modifier = Modifier.testTag("gift_banner_caption")
             )
-        }
-    }
-}
-
-@Composable
-fun AdminGiftBannerEditCard(
-    appearance: RewardAppearanceConfig,
-    onSave: (String, String, String, Boolean, String) -> Unit
-) {
-    var title by remember(appearance.heroTitle) { mutableStateOf(appearance.heroTitle) }
-    var subtitle by remember(appearance.heroSubtitle) { mutableStateOf(appearance.heroSubtitle) }
-    var bannerUrl by remember(appearance.heroBannerUrl) { mutableStateOf(appearance.heroBannerUrl) }
-    var terms by remember(appearance.termsText) { mutableStateOf(appearance.termsText) }
-    var isActive by remember(appearance.isActive) { mutableStateOf(appearance.isActive) }
-    var isExpanded by remember { mutableStateOf(false) }
-
-    LuxuryCard(
-        modifier = Modifier.testTag("admin_banner_edit_card"),
-        borderColor = LuxuryBorderStrong,
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { isExpanded = !isExpanded }
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(GoldAccent.copy(alpha = 0.14f))
-                        .border(1.dp, LuxuryBorder, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = null,
-                        tint = GoldLight,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = "ویرایش بنر جایزه (مدیریت)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = GoldLight
-                )
-            }
-            Icon(
-                imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = if (isExpanded) "بستن" else "باز کردن",
-                tint = GoldLight
-            )
-        }
-
-        AnimatedVisibility(visible = isExpanded) {
-            Column(
-                modifier = Modifier.padding(top = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LuxuryTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = "متن زیر تصویر بنر جایزه"
-                )
-                LuxuryTextField(
-                    value = bannerUrl,
-                    onValueChange = { bannerUrl = it },
-                    label = "نشانی آنلاین تصویر بنر",
-                    isLtrContent = true
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable { isActive = !isActive },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "نمایش فعال بنر برای کاربران",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WarmWhite
-                        )
-                    }
-                    Switch(
-                        checked = isActive,
-                        onCheckedChange = { isActive = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = ObsidianBlack,
-                            checkedTrackColor = GoldAccent,
-                            uncheckedThumbColor = TextSecondary,
-                            uncheckedTrackColor = DarkGraySurface
-                        )
-                    )
-                }
-
-                LuxuryPrimaryButton(
-                    text = "ذخیره تغییرات بنر",
-                    icon = Icons.Rounded.Save,
-                    onClick = { onSave(title, subtitle, bannerUrl, isActive, terms) }
-                )
-            }
         }
     }
 }

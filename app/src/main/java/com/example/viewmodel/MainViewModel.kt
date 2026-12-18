@@ -289,20 +289,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            // 1. Fetch Categories
-            val catRes = backendRepository.fetchRewardCategories()
-            val categories = if (catRes is Result.Success) catRes.data else emptyList()
-
-            // 2. Fetch Appearance (live from server)
-            val appRes = backendRepository.fetchRewardAppearance()
-            val appearance = if (appRes is Result.Success) appRes.data else _uiState.value.rewardAppearance
-
-            // 3. Fetch Rewards List
-            val rewardsRes = backendRepository.fetchRewards(categorySlug = categorySlug)
-
-            // 4. Fetch User Claims History (server-authoritative when online; fallback to Room cache when offline)
+            // Sync User Claims History only (gift banner is fixed locally inside app to save server quota)
             var claimsHistory = cachedClaims
             var isClaimsOffline = false
+            var claimsErr: String? = null
             if (user != null && user.id.isNotBlank()) {
                 val claimsRes = backendRepository.fetchUserClaimsHistory(user.id)
                 if (claimsRes is Result.Success) {
@@ -311,36 +301,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     claimsHistory = cachedClaims
                     isClaimsOffline = cachedClaims.isNotEmpty()
+                    if (cachedClaims.isEmpty() && claimsRes is Result.Error) {
+                        claimsErr = claimsRes.message
+                    }
                 }
             }
 
-            val appearanceErr = (appRes as? Result.Error)?.message
-            if (rewardsRes is Result.Success) {
-                _uiState.update {
-                    it.copy(
-                        rewardCategories = categories,
-                        rewardAppearance = appearance,
-                        rewardItems = rewardsRes.data,
-                        userClaimsHistory = claimsHistory,
-                        isClaimsHistoryOffline = isClaimsOffline,
-                        isRewardsLoading = false,
-                        rewardsErrorMessage = appearanceErr
-                    )
-                }
-            } else {
-                val err = appearanceErr
-                    ?: (rewardsRes as? Result.Error)?.message
-                    ?: "خطا در دریافت اطلاعات جایزه از سرور"
-                _uiState.update {
-                    it.copy(
-                        rewardCategories = categories,
-                        rewardAppearance = appearance,
-                        userClaimsHistory = claimsHistory,
-                        isClaimsHistoryOffline = isClaimsOffline,
-                        isRewardsLoading = false,
-                        rewardsErrorMessage = err
-                    )
-                }
+            _uiState.update {
+                it.copy(
+                    userClaimsHistory = claimsHistory,
+                    isClaimsHistoryOffline = isClaimsOffline,
+                    isRewardsLoading = false,
+                    rewardsErrorMessage = claimsErr
+                )
             }
         }
     }
@@ -372,40 +345,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             claimingRewardId = null,
                             rewardsErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun updateGiftBanner(
-        title: String,
-        description: String,
-        imageUrl: String,
-        isActive: Boolean,
-        termsText: String = "",
-        onSuccess: () -> Unit = {}
-    ) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRewardsLoading = true, rewardsErrorMessage = null, claimSuccessMessage = null) }
-            when (val res = backendRepository.updateRewardAppearance(title, description, imageUrl, isActive, termsText)) {
-                is Result.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            rewardAppearance = res.data,
-                            isRewardsLoading = false,
-                            claimSuccessMessage = "تغییرات بنر هدیه با موفقیت در سرور و دیتابیس ذخیره شد."
-                        )
-                    }
-                    loadRewardsData()
-                    onSuccess()
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isRewardsLoading = false,
-                            rewardsErrorMessage = res.message
                         )
                     }
                 }

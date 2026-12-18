@@ -701,7 +701,7 @@
         <a class="sidebar-link" onclick="navigateTo('rewards_management')">
           <div class="sidebar-link-content">
             <i class="bi bi-gift-fill"></i>
-            <span>جوایز و بنر هدیه</span>
+            <span>مدیریت جوایز</span>
           </div>
           <span class="badge bg-danger rounded-pill" id="sidebarClaimsBadge">۰</span>
         </a>
@@ -833,7 +833,7 @@
                 <div class="shortcut-icon"><i class="bi bi-gift-fill"></i></div>
                 <div>
                   <div class="fw-bold">جوایز</div>
-                  <small class="text-secondary">بنر و هدایا</small>
+                  <small class="text-secondary">هدایا و درخواست‌ها</small>
                 </div>
               </div>
             </div>
@@ -1019,11 +1019,6 @@
                 </button>
               </li>
               <li class="nav-item" role="presentation">
-                <button class="nav-link text-white py-3 fw-bold" id="tab-rewards-banner" data-bs-toggle="tab" data-bs-target="#panel-rewards-banner" type="button" role="tab" onclick="loadRewardAppearance()">
-                  <i class="bi bi-palette-fill me-1"></i> بنر و ظاهر ویترین
-                </button>
-              </li>
-              <li class="nav-item" role="presentation">
                 <button class="nav-link text-white py-3 fw-bold" id="tab-rewards-claims" data-bs-toggle="tab" data-bs-target="#panel-rewards-claims" type="button" role="tab" onclick="loadRewardClaims()">
                   <i class="bi bi-inbox-fill me-1"></i> درخواست‌های دریافتی
                   <span class="badge bg-danger rounded-pill ms-1" id="tabClaimsBadge">۰</span>
@@ -1062,71 +1057,7 @@
                 </div>
               </div>
 
-              <!-- Tab 2: Banner Settings -->
-              <div class="tab-pane fade" id="panel-rewards-banner" role="tabpanel">
-                <h5 class="gold-text mb-2">تنظیمات بنر آنلاین صفحه جوایز</h5>
-                <p class="text-secondary small mb-3">تمام متن‌های ثابت داخل اپلیکیشن باقی می‌مانند؛ در این بخش تصویر بنر و یک متن دلخواه زیر تصویر را به‌صورت آنلاین تغییر دهید.</p>
-                <form onsubmit="saveRewardAppearance(event)">
-                  <div class="row g-3">
-                    <div class="col-md-8">
-                      <label class="form-label text-warning small fw-bold">متن زیر تصویر بنر جایزه (نمایش آنلاین در اپلیکیشن):</label>
-                      <input type="text" id="rewAppHeroTitle" class="form-control form-control-dark mb-3" placeholder="مثلاً: اینترنت ۲۰ گیگابایت هدیه ویژه نفرات برتر این دوره!" required>
-
-                      <label class="form-label text-secondary small fw-bold">لینک مستقیم تصویر بنر (اختیاری - یا از دکمه زیر آپلود کنید):</label>
-                      <input type="url" id="rewAppBannerUrl" class="form-control form-control-dark text-start mb-3" style="direction: ltr;" placeholder="https://example.com/gift-banner.jpg" oninput="updateBannerImagePreview(this.value, true)">
-
-                      <details class="mb-2 p-2 rounded border border-secondary bg-dark bg-opacity-25">
-                        <summary class="small text-secondary" style="cursor: pointer;">تنظیمات تکمیلی قدیمی (زیرعنوان و راهنما — در نسخه جدید ثابت در اپ است)</summary>
-                        <div class="mt-2">
-                          <label class="form-label text-secondary small">زیرعنوان بنر:</label>
-                          <input type="text" id="rewAppHeroSubtitle" class="form-control form-control-dark mb-2">
-                          <label class="form-label text-secondary small">متن راهنما:</label>
-                          <textarea id="rewAppTermsText" rows="2" class="form-control form-control-dark"></textarea>
-                        </div>
-                      </details>
-                    </div>
-                    <div class="col-md-4">
-                      <label class="form-label text-secondary small fw-bold">رنگ تاکیدی (اختیاری):</label>
-                      <input type="color" id="rewAppColor" class="form-control form-control-color w-100 bg-dark mb-3" style="height: 38px;">
-                      
-                      <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" id="rewAppIsActive" checked>
-                        <label class="form-check-label text-white small" for="rewAppIsActive">نمایش بنر در اپلیکیشن</label>
-                      </div>
-
-                      <button type="submit" class="btn btn-gold w-100 fw-bold">
-                        <i class="bi bi-save me-1"></i> ذخیره و انتشار آنلاین
-                      </button>
-                    </div>
-                    <div class="col-12 mt-3">
-                      <label class="form-label text-secondary small fw-bold">تصویر بنر (پیش‌نمایش یا بارگذاری فایل):</label>
-                      <div class="p-3 rounded bg-dark bg-opacity-50 border border-secondary text-center">
-                        <input type="file" id="rewAppImageFile" accept="image/*" class="d-none" onchange="handleBannerImageSelect(event)">
-                        <div id="rewAppPreviewContainer" class="mb-3 d-none">
-                          <img id="rewAppPreviewImg" class="rounded shadow border border-warning" style="max-height: 200px; max-width: 100%;">
-                          <div class="mt-2 d-flex justify-content-center gap-2">
-                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="document.getElementById('rewAppImageFile').click()">تغییر تصویر</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeBannerImage()">حذف تصویر</button>
-                          </div>
-                        </div>
-                        <div id="rewAppUploadPrompt">
-                          <button type="button" class="btn btn-outline-warning" onclick="document.getElementById('rewAppImageFile').click()">
-                            <i class="bi bi-upload me-1"></i> انتخاب و آپلود تصویر جدید
-                          </button>
-                        </div>
-                        <div id="rewAppUploadProgressWrapper" class="mt-3 d-none">
-                          <div class="progress" style="height: 8px;">
-                            <div id="rewAppUploadProgressBar" class="progress-bar bg-warning" style="width: 0%"></div>
-                          </div>
-                          <small id="rewAppUploadStatusText" class="text-secondary mt-1 d-block">در حال آپلود...</small>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </form>
-              </div>
-
-              <!-- Tab 3: Claims Management -->
+              <!-- Tab 2: Claims Management -->
               <div class="tab-pane fade" id="panel-rewards-claims" role="tabpanel">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                   <div>
@@ -2024,7 +1955,7 @@
     const SECTION_TITLES = {
       'dashboard': { title: 'داشبورد اصلی', icon: 'bi-speedometer2' },
       'users': { title: 'مدیریت کاربران', icon: 'bi-people-fill' },
-      'rewards_management': { title: 'جوایز و بنر هدیه', icon: 'bi-gift-fill' },
+      'rewards_management': { title: 'مدیریت جوایز', icon: 'bi-gift-fill' },
       'settings': { title: 'تنظیمات پنل', icon: 'bi-gear-fill' },
       'login_notification': { title: 'مدیریت پیام ورود', icon: 'bi-megaphone-fill' },
       'ad_banners': { title: 'مدیریت بنرهای تبلیغاتی', icon: 'bi-badge-ad-fill' }
@@ -2063,10 +1994,7 @@
       // Trigger Section Specific Data Loading
       if (sectionId === 'rewards_management' || sectionId === 'rewards') {
         loadRewardsData();
-        loadRewardAppearance();
         loadRewardClaims();
-      } else if (sectionId === 'rewards_appearance') {
-        loadRewardAppearance();
       } else if (sectionId === 'reward_claims') {
         loadRewardClaims();
       } else if (sectionId === 'login_notification') {
@@ -3777,182 +3705,6 @@
           loadRewardsData();
         } else {
           alert('خطا: ' + data.message);
-        }
-      } catch (err) {
-        alert('خطا: ' + err.message);
-      }
-    }
-
-    function updateBannerImagePreview(url, fromManualInput = false) {
-      const previewContainer = document.getElementById('rewAppPreviewContainer');
-      const previewImg = document.getElementById('rewAppPreviewImg');
-      const promptDiv = document.getElementById('rewAppUploadPrompt');
-      const urlInput = document.getElementById('rewAppBannerUrl');
-
-      if (!fromManualInput && urlInput) {
-        urlInput.value = url && url.trim() !== '' ? url : '';
-      }
-
-      if (url && url.trim() !== '') {
-        if (previewImg) previewImg.src = url.trim();
-        if (previewContainer) previewContainer.classList.remove('d-none');
-        if (promptDiv) promptDiv.classList.add('d-none');
-      } else {
-        if (previewImg) previewImg.src = '';
-        if (previewContainer) previewContainer.classList.add('d-none');
-        if (promptDiv) promptDiv.classList.remove('d-none');
-      }
-    }
-
-    function removeBannerImage() {
-      const fileInput = document.getElementById('rewAppImageFile');
-      if (fileInput) fileInput.value = '';
-      updateBannerImagePreview('');
-    }
-
-    async function handleBannerImageSelect(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      // Validate Type & Size
-      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-      if (!allowedTypes.includes(file.type)) {
-        alert('خطا: فقط فرمت‌های JPG، PNG و WebP مجاز هستند.');
-        event.target.value = '';
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        alert('خطا: حجم فایل نباید بیشتر از ۵ مگابایت باشد.');
-        event.target.value = '';
-        return;
-      }
-
-      // Show local preview immediately
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        updateBannerImagePreview(e.target.result);
-      };
-      reader.readAsDataURL(file);
-
-      // Upload progress simulation & actual upload
-      const progressWrapper = document.getElementById('rewAppUploadProgressWrapper');
-      const progressBar = document.getElementById('rewAppUploadProgressBar');
-      const percentText = document.getElementById('rewAppUploadPercent');
-      const statusText = document.getElementById('rewAppUploadStatusText');
-
-      if (progressWrapper) progressWrapper.classList.remove('d-none');
-      if (progressBar) progressBar.style.width = '20%';
-      if (percentText) percentText.innerText = '۲۰٪';
-      if (statusText) statusText.innerText = 'در حال آماده‌سازی فایل در Supabase Storage...';
-
-      const formData = new FormData();
-      formData.append('banner', file);
-
-      const key = getAdminKey();
-      try {
-        if (progressBar) progressBar.style.width = '60%';
-        if (percentText) percentText.innerText = '۶۰٪';
-        if (statusText) statusText.innerText = 'در حال آپلود در bucket نام‌گذاری شده gift-banners...';
-
-        const res = await fetch('/api/rewards/admin/upload-banner', {
-          method: 'POST',
-          headers: { 'x-admin-key': key },
-          body: formData
-        });
-        const data = await res.json();
-
-        if (progressBar) progressBar.style.width = '100%';
-        if (percentText) percentText.innerText = '۱۰۰٪';
-        if (statusText) statusText.innerText = 'آپلود موفقیت‌آمیز در Supabase Storage!';
-
-        setTimeout(() => {
-          if (progressWrapper) progressWrapper.classList.add('d-none');
-        }, 1500);
-
-        if (data.success && data.url) {
-          updateBannerImagePreview(data.url);
-          // Auto save appearance immediately to make the uploaded banner active
-          try {
-            const hero_title = document.getElementById('rewAppHeroTitle')?.value.trim() || 'اینترنت ۲۰ گیگ برنده شو!';
-            const primary_color = document.getElementById('rewAppColor')?.value || '#10B981';
-            const hero_subtitle = document.getElementById('rewAppHeroSubtitle')?.value.trim() || 'هدیه ویژه دوره جاری مسابقه رقابت کن، جایزه ببر';
-            const terms_text = document.getElementById('rewAppTermsText')?.value.trim() || '';
-            const is_active = document.getElementById('rewAppIsActive')?.checked ?? true;
-
-            await fetch('/api/rewards/admin/appearance', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
-              body: JSON.stringify({
-                hero_title,
-                primary_color,
-                hero_subtitle,
-                hero_banner_url: data.url,
-                terms_text,
-                is_active,
-                active_sections: { isActive: is_active }
-              })
-            });
-            alert('تصویر بنر با موفقیت در سرور بارگذاری شد و به‌عنوان بنر فعال جایگزین گردید.');
-          } catch (saveErr) {
-            console.warn('Auto-save appearance notice:', saveErr);
-          }
-        } else {
-          alert('خطا در آپلود: ' + (data.message || 'خطای سرور'));
-        }
-      } catch (err) {
-        if (progressWrapper) progressWrapper.classList.add('d-none');
-        alert('خطای شبکه در بارگذاری تصویر: آرامش خود را حفظ کرده و دوباره تلاش کنید.');
-      }
-    }
-
-    async function loadRewardAppearance() {
-      try {
-        const res = await fetch('/api/rewards/appearance');
-        const data = await res.json();
-        if (data.success && data.appearance) {
-          const app = data.appearance;
-          if (document.getElementById('rewAppHeroTitle')) document.getElementById('rewAppHeroTitle').value = app.hero_title || '';
-          if (document.getElementById('rewAppColor')) document.getElementById('rewAppColor').value = app.primary_color || '#10B981';
-          if (document.getElementById('rewAppHeroSubtitle')) document.getElementById('rewAppHeroSubtitle').value = app.hero_subtitle || '';
-          updateBannerImagePreview(app.hero_banner_url || '');
-          if (document.getElementById('rewAppTermsText')) document.getElementById('rewAppTermsText').value = app.terms_text || '';
-          const isActive = (app.is_active !== false && app.active_sections?.isActive !== false);
-          if (document.getElementById('rewAppIsActive')) document.getElementById('rewAppIsActive').checked = isActive;
-        }
-      } catch (err) {
-        console.error('Error loading appearance:', err);
-      }
-    }
-
-    async function saveRewardAppearance(event) {
-      event.preventDefault();
-      const hero_title = document.getElementById('rewAppHeroTitle')?.value.trim() || '';
-      const primary_color = document.getElementById('rewAppColor')?.value || '#10B981';
-      const hero_subtitle = document.getElementById('rewAppHeroSubtitle')?.value.trim() || '';
-      const hero_banner_url = document.getElementById('rewAppBannerUrl')?.value.trim() || '';
-      const terms_text = document.getElementById('rewAppTermsText')?.value.trim() || '';
-      const is_active = document.getElementById('rewAppIsActive')?.checked ?? true;
-
-      const key = getAdminKey();
-      try {
-        const res = await fetch('/api/rewards/admin/appearance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
-          body: JSON.stringify({
-            hero_title,
-            primary_color,
-            hero_subtitle,
-            hero_banner_url,
-            terms_text,
-            is_active,
-            active_sections: { isActive: is_active }
-          })
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert('اطلاعات بنر هدیه با موفقیت در دیتابیس ذخیره گردید.');
-        } else {
-          alert('خطا: ' + (data.message || 'ثبت نا موفق بود'));
         }
       } catch (err) {
         alert('خطا: ' + err.message);

@@ -32,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +44,7 @@ class OfflineHistoryAndSyncTest {
     private lateinit var mockWebServer: MockWebServer
     private lateinit var testDbFile: File
     private lateinit var testDb: AppDatabase
+    private val recordedPaths = CopyOnWriteArrayList<String>()
 
     @Volatile
     private var serverMode: String = "ONLINE_PENDING"
@@ -60,9 +62,11 @@ class OfflineHistoryAndSyncTest {
             .build()
 
         mockWebServer = MockWebServer()
+        recordedPaths.clear()
         mockWebServer.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path ?: ""
+                recordedPaths.add(path)
                 if (serverMode == "ERROR_503") {
                     return MockResponse().setResponseCode(503).setBody("""{"error":"Temporarily unavailable"}""")
                 }
@@ -425,5 +429,48 @@ class OfflineHistoryAndSyncTest {
         assertEquals(1, vm.uiState.value.userClaimsHistory.size)
         assertEquals("clm_vm_1", vm.uiState.value.userClaimsHistory[0].id)
         assertTrue(vm.uiState.value.isClaimsHistoryOffline)
+    }
+
+    @Test
+    fun `loadRewardsData makes zero requests for online banner or catalog endpoints and uses bundled banner`() = runTest {
+        serverMode = "ONLINE_PENDING"
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.isTickerEnabled = false
+
+        val initDeadline = System.currentTimeMillis() + 3000
+        while (vm.uiState.value.currentUser == null && System.currentTimeMillis() < initDeadline) {
+            kotlinx.coroutines.delay(50)
+            ShadowLooper.idleMainLooper()
+        }
+
+        recordedPaths.clear()
+        vm.loadRewardsData()
+
+        val rewDeadline = System.currentTimeMillis() + 5000
+        while ((vm.uiState.value.isRewardsLoading || recordedPaths.none { it.startsWith("/api/rewards/claims/user/") }) && System.currentTimeMillis() < rewDeadline) {
+            kotlinx.coroutines.delay(50)
+            ShadowLooper.idleMainLooper()
+        }
+
+        assertTrue(
+            "Claims history endpoint should still be synced",
+            recordedPaths.any { it.startsWith("/api/rewards/claims/user/user_offline_1") }
+        )
+        assertFalse(
+            "Fixed gift banner must not request /api/rewards/appearance",
+            recordedPaths.any { it.startsWith("/api/rewards/appearance") }
+        )
+        assertFalse(
+            "Unused /api/rewards/categories endpoint must not be requested",
+            recordedPaths.any { it.startsWith("/api/rewards/categories") }
+        )
+        assertFalse(
+            "Unused /api/rewards catalog endpoint must not be requested",
+            recordedPaths.any { it == "/api/rewards" || it.startsWith("/api/rewards?") }
+        )
+        assertNotNull(
+            "Bundled fixed gift banner drawable must exist",
+            androidx.core.content.ContextCompat.getDrawable(context, R.drawable.banner_gift_fixed)
+        )
     }
 }

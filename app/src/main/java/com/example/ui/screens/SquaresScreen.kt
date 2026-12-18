@@ -476,7 +476,7 @@ fun SquaresMarqueeBanner(
                 val density = LocalDensity.current.density.coerceAtLeast(1f)
                 val durationMs = remember(containerWidthPx, textWidthPx, density) {
                     val totalDp = (containerWidthPx + textWidthPx) / density
-                    (totalDp / 52f * 1000f).toInt().coerceIn(5000, 24000)
+                    (totalDp / 22f * 1000f).toInt().coerceIn(10000, 48000)
                 }
                 val infiniteTransition = rememberInfiniteTransition(label = "squares_marquee_transition")
                 val progress by infiniteTransition.animateFloat(
