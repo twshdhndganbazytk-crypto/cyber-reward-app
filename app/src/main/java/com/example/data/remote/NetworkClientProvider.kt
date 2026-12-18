@@ -6,13 +6,16 @@ import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import okhttp3.Response
+import org.json.JSONObject
 import java.io.IOException
 import java.net.ConnectException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLException
@@ -40,28 +43,167 @@ data class ClassifiedNetworkError(
 )
 
 /**
- * Custom DNS implementation that prioritizes IPv4 over IPv6.
- *
- * Motivation for Hamrah Aval (MCI):
- * MCI cellular APNs frequently issue dual-stack IPv4/IPv6 addresses, where IPv6 routes
- * can experience packet dropping or blackholing. Prioritizing IPv4 addresses prevents
- * OkHttp from getting stuck waiting for stalled IPv6 SYN packets while keeping IPv6 fallback.
+ * Custom DNS implementation that prioritizes IPv4 over IPv6 and recovers from broken,
+ * stale, or blocked mobile-carrier DNS resolvers using direct-IP DoH and verified ArvanCloud edges.
  */
-class ResilientDns : Dns {
+class ResilientDns(
+    private val systemDns: Dns = Dns.SYSTEM,
+    private val dohResolver: (String) -> List<InetAddress> = { host -> resolveViaDirectIpDoH(host) }
+) : Dns {
+    private data class CachedEntry(
+        val addresses: List<InetAddress>,
+        val expiresAtMs: Long
+    )
+
     companion object {
         private const val TAG = "ResilientDns"
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
+
+        private val ARVAN_KALAMET_HOSTS = setOf(
+            "api.kalametgame.ir",
+            "kalametgame.ir",
+            "www.kalametgame.ir"
+        )
+
+        private val ARVAN_ANYCAST_IPV4_BYTES = listOf(
+            byteArrayOf(185.toByte(), 143.toByte(), 233.toByte(), 235.toByte()),
+            byteArrayOf(185.toByte(), 143.toByte(), 234.toByte(), 235.toByte())
+        )
+
+        private val IP_LITERAL_REGEX = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
+
+        private val cache = ConcurrentHashMap<String, CachedEntry>()
+
+        internal fun clearCache() {
+            cache.clear()
+        }
+
+        private val literalIpDns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val bytes = parseIpv4Bytes(hostname)
+                    ?: throw UnknownHostException("Literal IP required for DoH endpoint: $hostname")
+                return listOf(InetAddress.getByAddress(hostname, bytes))
+            }
+        }
+
+        private val dohClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(4, TimeUnit.SECONDS)
+                .callTimeout(5, TimeUnit.SECONDS)
+                .dns(literalIpDns)
+                .build()
+        }
+
+        internal fun parseIpv4Bytes(ip: String): ByteArray? {
+            val trimmed = ip.trim()
+            if (!IP_LITERAL_REGEX.matches(trimmed)) return null
+            val parts = trimmed.split(".")
+            if (parts.size != 4) return null
+            val out = ByteArray(4)
+            for (i in 0 until 4) {
+                val n = parts[i].toIntOrNull() ?: return null
+                if (n !in 0..255) return null
+                out[i] = n.toByte()
+            }
+            return out
+        }
+
+        internal fun verifiedEdgeFallbackFor(hostname: String): List<InetAddress> {
+            val lower = hostname.trim().lowercase()
+            if (lower !in ARVAN_KALAMET_HOSTS) return emptyList()
+            return ARVAN_ANYCAST_IPV4_BYTES.map { ipBytes ->
+                InetAddress.getByAddress(hostname, ipBytes)
+            }
+        }
+
+        internal fun resolveViaDirectIpDoH(hostname: String): List<InetAddress> {
+            val endpoints = listOf(
+                "https://1.1.1.1/dns-query?name=$hostname&type=A",
+                "https://8.8.8.8/resolve?name=$hostname&type=A",
+                "https://1.0.0.1/dns-query?name=$hostname&type=A"
+            )
+            for (endpoint in endpoints) {
+                try {
+                    val req = Request.Builder()
+                        .url(endpoint)
+                        .header("Accept", "application/dns-json")
+                        .get()
+                        .build()
+                    dohClient.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) return@use
+                        val body = resp.body?.string().orEmpty()
+                        if (body.isBlank()) return@use
+                        val json = JSONObject(body)
+                        val answers = json.optJSONArray("Answer") ?: return@use
+                        val out = mutableListOf<InetAddress>()
+                        for (i in 0 until answers.length()) {
+                            val ans = answers.optJSONObject(i) ?: continue
+                            if (ans.optInt("type", -1) != 1) continue
+                            val data = ans.optString("data", "").trim()
+                            val bytes = parseIpv4Bytes(data) ?: continue
+                            out.add(InetAddress.getByAddress(hostname, bytes))
+                        }
+                        if (out.isNotEmpty()) {
+                            return out
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Direct-IP DoH failed via $endpoint for $hostname: ${e.javaClass.simpleName}")
+                }
+            }
+            return emptyList()
+        }
     }
 
     override fun lookup(hostname: String): List<InetAddress> {
-        val resolved = try {
-            Dns.SYSTEM.lookup(hostname)
-        } catch (e: Exception) {
-            Log.w(TAG, "DNS resolution failed for hostname: $hostname (${e.javaClass.simpleName})")
-            throw e
+        val cleanHost = hostname.trim()
+        if (cleanHost.equals("localhost", ignoreCase = true) ||
+            cleanHost == "127.0.0.1" ||
+            cleanHost == "::1" ||
+            parseIpv4Bytes(cleanHost) != null
+        ) {
+            return systemDns.lookup(cleanHost)
         }
 
-        // Sort so that IPv4 addresses (Inet4Address) appear before IPv6 addresses (Inet6Address)
-        return resolved.sortedWith(compareBy { it !is Inet4Address })
+        val systemResolved = try {
+            systemDns.lookup(cleanHost)
+                .filter { !it.isLoopbackAddress && !it.isAnyLocalAddress }
+                .sortedWith(compareBy { it !is Inet4Address })
+        } catch (e: Exception) {
+            Log.w(TAG, "System DNS lookup failed for $cleanHost (${e.javaClass.simpleName})")
+            emptyList()
+        }
+        if (systemResolved.isNotEmpty()) {
+            return systemResolved
+        }
+
+        val now = System.currentTimeMillis()
+        val cached = cache[cleanHost.lowercase()]
+        if (cached != null && cached.expiresAtMs > now && cached.addresses.isNotEmpty()) {
+            return cached.addresses
+        }
+
+        val dohResolved = try {
+            dohResolver(cleanHost)
+                .filter { !it.isLoopbackAddress && !it.isAnyLocalAddress }
+                .sortedWith(compareBy { it !is Inet4Address })
+        } catch (e: Exception) {
+            Log.w(TAG, "DoH lookup failed for $cleanHost (${e.javaClass.simpleName})")
+            emptyList()
+        }
+        if (dohResolved.isNotEmpty()) {
+            cache[cleanHost.lowercase()] = CachedEntry(dohResolved, now + CACHE_TTL_MS)
+            return dohResolved
+        }
+
+        val edgeFallback = verifiedEdgeFallbackFor(cleanHost)
+        if (edgeFallback.isNotEmpty()) {
+            Log.w(TAG, "Using verified ArvanCloud edge fallback IPs for $cleanHost")
+            return edgeFallback
+        }
+
+        throw UnknownHostException("Unable to resolve host \"$cleanHost\": system DNS and DoH failed")
     }
 }
 

@@ -104,4 +104,45 @@ class ApiConfigTest {
             assertTrue(e.message?.contains("HTTPS") == true)
         }
     }
+
+    @Test
+    fun `resilient dns recovers via DoH and ArvanCloud edge fallback when system DNS fails`() {
+        val failingSystemDns = object : okhttp3.Dns {
+            override fun lookup(hostname: String): List<java.net.InetAddress> {
+                throw java.net.UnknownHostException("Simulated ISP DNS block for $hostname")
+            }
+        }
+
+        com.example.data.remote.ResilientDns.clearCache()
+
+        // 1. DoH fallback returns IPv4 when system DNS fails
+        val dohResolvedDns = com.example.data.remote.ResilientDns(
+            systemDns = failingSystemDns,
+            dohResolver = { host ->
+                listOf(java.net.InetAddress.getByAddress(host, byteArrayOf(185.toByte(), 143.toByte(), 233.toByte(), 235.toByte())))
+            }
+        )
+        val dohResult = dohResolvedDns.lookup("api.kalametgame.ir")
+        assertEquals(1, dohResult.size)
+        assertEquals("185.143.233.235", dohResult[0].hostAddress)
+
+        // 2. When both system DNS and DoH fail for api.kalametgame.ir, verified edge IPs prevent DNS error
+        com.example.data.remote.ResilientDns.clearCache()
+        val edgeFallbackDns = com.example.data.remote.ResilientDns(
+            systemDns = failingSystemDns,
+            dohResolver = { emptyList() }
+        )
+        val edgeResult = edgeFallbackDns.lookup("api.kalametgame.ir")
+        assertEquals(2, edgeResult.size)
+        assertEquals("185.143.233.235", edgeResult[0].hostAddress)
+        assertEquals("185.143.234.235", edgeResult[1].hostAddress)
+
+        // 3. Unknown arbitrary hosts still fail with UnknownHostException
+        try {
+            edgeFallbackDns.lookup("nonexistent.invalid")
+            fail("Expected UnknownHostException for unknown domain")
+        } catch (_: java.net.UnknownHostException) {
+            // expected
+        }
+    }
 }
