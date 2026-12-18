@@ -1486,15 +1486,17 @@ class BackendRepository(
                         baseUrl = baseApiUrl.substringBeforeLast("/api")
                     )
 
+                    val heroTitle = obj.optString("hero_title", "").ifBlank { "جایزه ویژه دوره جاری" }
                     val config = com.example.model.RewardAppearanceConfig(
                         id = obj.optString("id", "default"),
-                        heroTitle = obj.optString("hero_title", "جایزه ویژه دوره جاری"),
+                        heroTitle = heroTitle,
                         heroSubtitle = obj.optString("hero_subtitle", ""),
                         heroBannerUrl = resolvedUrl,
                         primaryColor = obj.optString("primary_color", "#10B981"),
                         termsText = obj.optString("terms_text", ""),
                         isActive = isActive
                     )
+                    prefs.cachedRewardCaption = heroTitle
                     Result.Success(config)
                 } else {
                     val errJson = try { JSONObject(body) } catch (_: Exception) { null }
@@ -1510,6 +1512,11 @@ class BackendRepository(
             val classified = classifyNetworkException(e)
             Result.Error("${classified.category.titlePersian}: ${classified.userFacingMessage}", -1)
         }
+    }
+
+    fun getCachedRewardAppearance(): com.example.model.RewardAppearanceConfig {
+        val cachedTitle = prefs.cachedRewardCaption.ifBlank { "جایزه ویژه دوره جاری" }
+        return com.example.model.RewardAppearanceConfig(heroTitle = cachedTitle)
     }
 
     suspend fun updateRewardAppearance(

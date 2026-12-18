@@ -186,6 +186,10 @@ class PreferencesManager(context: Context) {
         get() = prefs.getLong("cached_ad_banners_clock_offset_ms", 0L)
         set(value) = prefs.edit().putLong("cached_ad_banners_clock_offset_ms", value).apply()
 
+    var cachedRewardCaption: String
+        get() = prefs.getString("cached_reward_caption", "") ?: ""
+        set(value) = prefs.edit().putString("cached_reward_caption", value).apply()
+
     var notificationsEnabled: Boolean
         get() = prefs.getBoolean("notifications_enabled", true)
         set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()

@@ -126,7 +126,9 @@ fun PrizesScreen(
                             onDismiss = { viewModel.clearRewardsMessages() }
                         )
 
-                        SingleGiftBannerCard()
+                        SingleGiftBannerCard(
+                            heroTitle = uiState.rewardAppearance.heroTitle.ifBlank { "جایزه ویژه دوره جاری" }
+                        )
 
                         // Concise 3-Step Overview
                         LuxuryCard(

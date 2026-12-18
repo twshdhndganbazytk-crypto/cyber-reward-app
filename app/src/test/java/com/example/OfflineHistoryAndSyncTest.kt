@@ -432,7 +432,7 @@ class OfflineHistoryAndSyncTest {
     }
 
     @Test
-    fun `loadRewardsData makes zero requests for online banner or catalog endpoints and uses bundled banner`() = runTest {
+    fun `loadRewardsData syncs editable caption text and claims without requesting catalog endpoints`() = runTest {
         serverMode = "ONLINE_PENDING"
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         vm.isTickerEnabled = false
@@ -456,10 +456,12 @@ class OfflineHistoryAndSyncTest {
             "Claims history endpoint should still be synced",
             recordedPaths.any { it.startsWith("/api/rewards/claims/user/user_offline_1") }
         )
-        assertFalse(
-            "Fixed gift banner must not request /api/rewards/appearance",
+        assertTrue(
+            "Editable caption text under fixed banner should sync via /api/rewards/appearance",
             recordedPaths.any { it.startsWith("/api/rewards/appearance") }
         )
+        assertEquals("هدیه", vm.uiState.value.rewardAppearance.heroTitle)
+        assertEquals("هدیه", prefs.cachedRewardCaption)
         assertFalse(
             "Unused /api/rewards/categories endpoint must not be requested",
             recordedPaths.any { it.startsWith("/api/rewards/categories") }

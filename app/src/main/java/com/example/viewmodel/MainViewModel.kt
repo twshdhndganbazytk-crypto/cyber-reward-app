@@ -97,12 +97,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         val cachedAnn = backendRepository.parseCachedAnnouncement()
         val cachedBanners = backendRepository.parseCachedAdBanners()
+        val cachedAppearance = backendRepository.getCachedRewardAppearance()
         _uiState.update {
             it.copy(
                 currentUser = user,
                 activeAnnouncement = cachedAnn,
                 promoAdBanners = cachedBanners,
                 promoAdBannersClockOffsetMs = prefs.cachedAdBannersClockOffsetMs,
+                rewardAppearance = cachedAppearance,
                 currentScreen = AppScreen.HOME,
                 isTestAdsEnabled = prefs.useTestAds
             )
@@ -279,17 +281,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 emptyList()
             }
+            val cachedAppearance = backendRepository.getCachedRewardAppearance()
 
             _uiState.update {
                 it.copy(
                     isRewardsLoading = true,
                     rewardsErrorMessage = null,
                     selectedCategorySlug = categorySlug,
+                    rewardAppearance = cachedAppearance,
                     userClaimsHistory = if (it.userClaimsHistory.isEmpty() && cachedClaims.isNotEmpty()) cachedClaims else it.userClaimsHistory
                 )
             }
 
-            // Sync User Claims History only (gift banner is fixed locally inside app to save server quota)
+            // Image is fixed inside the app, so fetch only the lightweight caption text + claims history
+            val appearanceRes = backendRepository.fetchRewardAppearance()
+            val updatedAppearance = if (appearanceRes is Result.Success) {
+                appearanceRes.data
+            } else {
+                cachedAppearance
+            }
+
             var claimsHistory = cachedClaims
             var isClaimsOffline = false
             var claimsErr: String? = null
@@ -309,6 +320,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _uiState.update {
                 it.copy(
+                    rewardAppearance = updatedAppearance,
                     userClaimsHistory = claimsHistory,
                     isClaimsHistoryOffline = isClaimsOffline,
                     isRewardsLoading = false,
