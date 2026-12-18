@@ -31,16 +31,16 @@ class ApiConfigTest {
     }
 
     @Test
-    fun `default serverUrl uses Cloudflare test domain api-test while preserving production BASE_URL`() {
+    fun `default serverUrl uses production domain api_kalametgame_ir while preserving constants`() {
         assertEquals("https://api.kalametgame.ir", ApiConfig.BASE_URL)
         assertEquals("https://api.kalametgame.ir", ApiConfig.PRODUCTION_BASE_URL)
         assertEquals("https://api-test.kalametgame.ir", ApiConfig.CLOUDFLARE_TEST_BASE_URL)
-        assertEquals("https://api-test.kalametgame.ir", ApiConfig.ACTIVE_BASE_URL)
-        assertEquals("https://api-test.kalametgame.ir", prefs.serverUrl)
+        assertEquals("https://api.kalametgame.ir", ApiConfig.ACTIVE_BASE_URL)
+        assertEquals("https://api.kalametgame.ir", prefs.serverUrl)
     }
 
     @Test
-    fun `legacy Render, cleartext, and prod URLs route cleanly while preserving localhost`() {
+    fun `legacy Render, cleartext, and stale api-test URLs route cleanly to production while preserving localhost`() {
         val sp = context.getSharedPreferences("reqabat_preferences", Context.MODE_PRIVATE)
 
         sp.edit().putString("server_api_url", "https://reward-app-backend-1.onrender.com").commit()
@@ -50,6 +50,9 @@ class ApiConfigTest {
         assertEquals(ApiConfig.ACTIVE_BASE_URL, prefs.serverUrl)
 
         sp.edit().putString("server_api_url", "http://api-test.kalametgame.ir").commit()
+        assertEquals(ApiConfig.ACTIVE_BASE_URL, prefs.serverUrl)
+
+        sp.edit().putString("server_api_url", "https://api-test.kalametgame.ir").commit()
         assertEquals(ApiConfig.ACTIVE_BASE_URL, prefs.serverUrl)
 
         sp.edit().putString("server_api_url", "https://api.kalametgame.ir").commit()
@@ -65,7 +68,7 @@ class ApiConfigTest {
     @Test
     fun `asset url resolution resolves relative paths against active base and explicit BASE_URL`() {
         assertEquals(
-            "https://api-test.kalametgame.ir/uploads/gift.jpg",
+            "https://api.kalametgame.ir/uploads/gift.jpg",
             ApiConfig.resolveBackendAssetUrl("/uploads/gift.jpg")
         )
         assertEquals(
@@ -73,11 +76,11 @@ class ApiConfigTest {
             ApiConfig.resolveBackendAssetUrl("/uploads/gift.jpg", ApiConfig.BASE_URL)
         )
         assertEquals(
-            "https://api-test.kalametgame.ir/uploads/gift.jpg",
+            "https://api.kalametgame.ir/uploads/gift.jpg",
             ApiConfig.resolveBackendAssetUrl("uploads/gift.jpg")
         )
         assertEquals(
-            "https://api-test.kalametgame.ir/uploads/gift.jpg?v=2",
+            "https://api.kalametgame.ir/uploads/gift.jpg?v=2",
             ApiConfig.resolveBackendAssetUrl("https://reward-app-backend-1.onrender.com/uploads/gift.jpg?v=2")
         )
         assertEquals(

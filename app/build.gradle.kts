@@ -28,7 +28,7 @@ android {
     buildConfigField("String", "API_PRODUCTION_URL", "\"https://api.kalametgame.ir\"")
     buildConfigField("String", "API_TEST_URL", "\"https://api-test.kalametgame.ir\"")
     buildConfigField("String", "LEGACY_RENDER_FALLBACK_URL", "\"https://api.kalametgame.ir\"")
-    buildConfigField("boolean", "USE_CLOUDFLARE_TEST_API", "true")
+    buildConfigField("boolean", "USE_CLOUDFLARE_TEST_API", "false")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

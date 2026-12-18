@@ -150,9 +150,9 @@ object NetworkClientProvider {
     fun createResilientClient(): OkHttpClient {
         return OkHttpClient.Builder()
             .connectTimeout(25, TimeUnit.SECONDS)
-            .readTimeout(35, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(25, TimeUnit.SECONDS)
-            .callTimeout(50, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
             // Enable retry on connection drop/reset
             .retryOnConnectionFailure(true)
             // Support both modern TLS and compatible TLS specifications

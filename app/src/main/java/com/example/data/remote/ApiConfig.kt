@@ -79,6 +79,13 @@ object ApiConfig {
     fun normalizeConfiguredServerUrl(rawUrl: String?): String {
         val normalized = normalizeBaseUrl(rawUrl)
         if (isLocalTestUrl(normalized)) return normalized
+        if (!USE_TEST_BACKEND && (
+                normalized.equals(CLOUDFLARE_TEST_BASE_URL, ignoreCase = true) ||
+                normalized.equals("https://api-test.kalametgame.ir", ignoreCase = true)
+            )
+        ) {
+            return ACTIVE_BASE_URL
+        }
         if (USE_TEST_BACKEND && normalized.equals(BASE_URL, ignoreCase = true)) {
             return ACTIVE_BASE_URL
         }
