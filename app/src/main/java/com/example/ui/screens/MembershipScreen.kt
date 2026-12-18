@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -44,9 +43,7 @@ import com.example.ui.components.LuxuryFeedbackBanner
 import com.example.ui.components.LuxuryHairlineDivider
 import com.example.ui.components.LuxuryHighlightCard
 import com.example.ui.components.LuxuryLoadingState
-import com.example.ui.components.LuxuryPrimaryButton
 import com.example.ui.components.LuxuryScreenCanvas
-import com.example.ui.components.LuxurySecondaryButton
 import com.example.ui.components.LuxuryTopBar
 import com.example.ui.theme.*
 import org.json.JSONObject
@@ -60,7 +57,6 @@ fun MembershipScreen(
     errorMessage: String?,
     infoMessage: String?,
     onRefresh: () -> Unit,
-    onPurchase: (productId: String) -> Unit,
     onDismissMessage: () -> Unit,
     onBack: (() -> Unit)? = null
 ) {
@@ -140,12 +136,9 @@ fun MembershipScreen(
                     multiplierStr = "ضریب ۱ برابری",
                     description = "۱ امتیاز به ازای هر مربع تکمیل‌شده.",
                     isCurrent = currentPanelType == "free",
-                    buttonText = "سطح فعلی شما",
-                    buttonEnabled = false,
                     accentColor = TextSecondary,
                     icon = Icons.Rounded.Star,
-                    isVipGold = false,
-                    onAction = {}
+                    isVipGold = false
                 )
 
                 PanelCard(
@@ -154,19 +147,10 @@ fun MembershipScreen(
                     multiplierStr = "ضریب ۳ برابری",
                     description = "۳ امتیاز دائمی به ازای هر مربع تکمیل‌شده.",
                     isCurrent = currentPanelType == "silver",
-                    buttonText = if (currentPanelType == "silver") "فعال است" else "ارتقا به نقره‌ای",
-                    buttonEnabled = currentPanelType != "silver" && currentPanelType != "gold",
                     accentColor = SilverAccent,
                     icon = Icons.Rounded.Verified,
-                    isVipGold = false,
-                    onAction = { onPurchase("pkg_upgrade_silver") }
+                    isVipGold = false
                 )
-
-                val goldButtonText = when (currentPanelType) {
-                    "gold" -> "فعال است"
-                    "silver" -> "ارتقا به طلایی"
-                    else -> "خرید عضویت طلایی"
-                }
 
                 PanelCard(
                     title = "عضویت طلایی ویژه",
@@ -174,34 +158,10 @@ fun MembershipScreen(
                     multiplierStr = "ضریب ۶ برابری",
                     description = "بالاترین سرعت صعود با ۶ امتیاز دائمی به ازای هر مربع.",
                     isCurrent = currentPanelType == "gold",
-                    buttonText = goldButtonText,
-                    buttonEnabled = currentPanelType != "gold",
                     accentColor = GoldAccent,
                     icon = Icons.Rounded.WorkspacePremium,
-                    isVipGold = true,
-                    onAction = { onPurchase("pkg_upgrade_gold") }
+                    isVipGold = true
                 )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 600.dp)
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Security,
-                        contentDescription = null,
-                        tint = GoldLight,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "پرداخت امن درون‌برنامه‌ای مایکت و فعال‌سازی آنی ضریب.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
-                    )
-                }
 
                 Spacer(modifier = Modifier.height(104.dp))
             }
@@ -216,12 +176,9 @@ fun PanelCard(
     multiplierStr: String,
     description: String,
     isCurrent: Boolean,
-    buttonText: String,
-    buttonEnabled: Boolean,
     accentColor: Color,
     icon: ImageVector = Icons.Rounded.Star,
-    isVipGold: Boolean,
-    onAction: () -> Unit
+    isVipGold: Boolean
 ) {
     val borderColor = when {
         isCurrent -> accentColor
@@ -290,22 +247,6 @@ fun PanelCard(
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (isVipGold && buttonEnabled) {
-            LuxuryPrimaryButton(
-                text = buttonText,
-                onClick = onAction
-            )
-        } else {
-            LuxurySecondaryButton(
-                text = buttonText,
-                onClick = onAction,
-                enabled = buttonEnabled,
-                accentColor = if (buttonEnabled) accentColor else TextMuted
-            )
-        }
     }
 
     if (isVipGold) {

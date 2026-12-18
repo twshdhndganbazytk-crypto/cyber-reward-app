@@ -77,12 +77,11 @@ export async function getUserActiveTierAndMultiplier(db, userId) {
   try {
     const row = await db.queryOne(
       `SELECT
-         COALESCE(u.account_tier, e.account_tier, 'NORMAL') AS account_tier,
-         COALESCE(u.multiplier, e.multiplier, 1) AS multiplier,
-         COALESCE(u.panel_type, 'free') AS panel_type
-       FROM users u
-       LEFT JOIN user_entitlements e ON u.id = e.user_id
-       WHERE u.id = $1
+         COALESCE(account_tier, 'NORMAL') AS account_tier,
+         COALESCE(multiplier, 1) AS multiplier,
+         COALESCE(panel_type, 'free') AS panel_type
+       FROM users
+       WHERE id = $1
        LIMIT 1`,
       [userId]
     );
@@ -174,21 +173,6 @@ export async function getActiveCompetition(db) {
     );
   }
   return active;
-}
-
-export async function generateUniqueTrackingCode(db) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const arr = new Uint32Array(1);
-    crypto.getRandomValues(arr);
-    const num = 100000 + (arr[0] % 900000);
-    const code = `TRK-${num}`;
-    const existing = await db.queryOne(
-      `SELECT id FROM support_tickets WHERE tracking_code = $1 LIMIT 1`,
-      [code]
-    );
-    if (!existing) return code;
-  }
-  return `TRK-${Date.now().toString().slice(-6)}`;
 }
 
 export function enrichAdminBannerRow(row, nowMs = Date.now()) {

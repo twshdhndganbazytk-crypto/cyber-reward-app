@@ -15,8 +15,7 @@ enum class AppScreen {
     PRIZES,
     PROFILE,
     MEMBERSHIP,
-    SUPPORT,
-    STORE
+    SUPPORT
 }
 
 enum class AuthMode {
@@ -67,14 +66,6 @@ data class MainUiState(
     // Active Clickable Promotional Ad Banners
     val promoAdBanners: List<com.example.model.PromoAdBanner> = emptyList(),
     val promoAdBannersClockOffsetMs: Long = 0L,
-    // Support System State
-    val supportTickets: List<com.example.model.SupportTicket> = emptyList(),
-    val activeSupportTicket: com.example.model.SupportTicket? = null,
-    val activeTicketMessages: List<com.example.model.SupportMessage> = emptyList(),
-    val isSupportLoading: Boolean = false,
-    val isSendingTicketMessage: Boolean = false,
-    val supportErrorMessage: String? = null,
-    val supportSuccessMessage: String? = null,
     // Rewards Service State
     val rewardCategories: List<com.example.model.RewardCategoryItem> = emptyList(),
     val rewardAppearance: com.example.model.RewardAppearanceConfig = com.example.model.RewardAppearanceConfig(),
@@ -86,14 +77,6 @@ data class MainUiState(
     val rewardsErrorMessage: String? = null,
     val claimSuccessMessage: String? = null,
     val claimingRewardId: String? = null,
-    // Store State
-    val storeProducts: List<com.example.model.StoreProduct> = emptyList(),
-    val userEntitlements: com.example.model.UserEntitlements = com.example.model.UserEntitlements(),
-    val purchaseHistory: List<com.example.model.PurchaseHistoryRecord> = emptyList(),
-    val isPurchaseHistoryOffline: Boolean = false,
-    val isStoreLoading: Boolean = false,
-    val storeErrorMessage: String? = null,
-    val purchaseSuccessModal: com.example.model.PurchaseSuccessModalData? = null,
     // Feedback State
     val showFeedbackDialog: Boolean = false,
     val isSubmittingFeedback: Boolean = false,

@@ -110,10 +110,10 @@ class EndToEndSystemTest {
         assertEquals("Score should increase by 2", 102, prefs.totalScore)
         assertTrue("Feedback should be marked as rewarded", prefs.isFeedbackRewarded)
         
-        // 5. Verify Navigation
-        viewModel.navigateTo(AppScreen.STORE)
-        assertEquals(AppScreen.STORE, viewModel.uiState.value.currentScreen)
-        
+        // 5. Verify Navigation (Support is email-only and Store was removed)
+        viewModel.navigateTo(AppScreen.SUPPORT)
+        assertEquals(AppScreen.SUPPORT, viewModel.uiState.value.currentScreen)
+
         viewModel.navigateTo(AppScreen.SQUARES)
         assertEquals(AppScreen.SQUARES, viewModel.uiState.value.currentScreen)
     }

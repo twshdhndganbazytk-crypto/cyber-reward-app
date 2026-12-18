@@ -316,7 +316,7 @@ async function runTests() {
   assert.equal(Number(u2FeedbackCount.cnt), 1);
   assert.equal(Number(u2Score.total_score), 2);
 
-  console.log('7. Testing Panels Sync, Mandatory Myket RSA Verification & Instant Unlock Concurrency...');
+  console.log('7. Testing Panels Sync & Removed Store Routes Return 404...');
   const panelsRes = await req('/api/panels');
   assert.equal(panelsRes.status, 200);
   const silverPanel = panelsRes.data.panels.find((p) => p.id === 'silver');
@@ -327,118 +327,9 @@ async function runTests() {
   assert.equal(goldPanel.priceToman, 120000);
   assert.equal(goldPanel.multiplier, 6);
 
-  // Reject missing purchaseData/signature on both store & panel purchase endpoints
-  const missingSigStore = await req('/api/store/verify-purchase', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${userToken}` },
-    body: { productId: 'pkg_squares_50', purchaseToken: 'MYKET_FAKE_TOKEN' }
-  });
-  assert.equal(missingSigStore.status, 400);
-
-  const missingSigPanel = await req('/api/purchases/verify', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${userToken}` },
-    body: { productId: 'silver_panel', purchaseToken: 'MYKET_SECURE_TOKEN_123' }
-  });
-  assert.equal(missingSigPanel.status, 400);
-
-  // Valid RSA-signed panel upgrade test on /api/purchases/verify
-  const { purchaseData: silverPayload, signature: silverSig } = signMyketPayload({
-    orderId: 'ORD_SILVER_1',
-    productId: 'pkg_upgrade_silver',
-    purchaseToken: 'tok_rsa_silver_1',
-    purchaseState: 0
-  });
-  const validPanelRes = await req('/api/purchases/verify', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${user2Token}` },
-    body: {
-      productId: 'pkg_upgrade_silver',
-      purchaseToken: 'tok_rsa_silver_1',
-      purchaseData: silverPayload,
-      signature: silverSig
-    }
-  });
-  assert.equal(validPanelRes.status, 200);
-  assert.equal(validPanelRes.data.membership.multiplier, 3);
-  assert.equal(validPanelRes.data.membership.accountTier, 'SILVER');
-
-  const { purchaseData: purchasePayload50, signature: validSig50 } = signMyketPayload({
-    orderId: 'ORD_RSA_1',
-    productId: 'pkg_squares_50',
-    purchaseToken: 'tok_rsa_50_1',
-    purchaseState: 0
-  });
-
-  const badSigRes = await req('/api/store/verify-purchase', {
-    method: 'POST',
-    headers: { 'x-user-id': userId, 'Authorization': `Bearer ${userToken}` },
-    body: {
-      productId: 'pkg_squares_50',
-      purchaseToken: 'tok_rsa_50_1',
-      purchaseData: purchasePayload50,
-      signature: Buffer.from('tampered').toString('base64')
-    }
-  });
-  assert.equal(badSigRes.status, 401);
-
-  const goodPurchaseRes = await req('/api/store/verify-purchase', {
-    method: 'POST',
-    headers: { 'x-user-id': userId, 'Authorization': `Bearer ${userToken}` },
-    body: {
-      productId: 'pkg_squares_50',
-      purchaseToken: 'tok_rsa_50_1',
-      purchaseData: purchasePayload50,
-      signature: validSig50
-    }
-  });
-  assert.equal(goodPurchaseRes.status, 200);
-  assert.equal(goodPurchaseRes.data.entitlements.instantUnlockCredits, 50);
-
-  const replayPurchaseRes = await req('/api/store/verify-purchase', {
-    method: 'POST',
-    headers: { 'x-user-id': userId, 'Authorization': `Bearer ${userToken}` },
-    body: {
-      productId: 'pkg_squares_50',
-      purchaseToken: 'tok_rsa_50_1',
-      purchaseData: purchasePayload50,
-      signature: validSig50
-    }
-  });
-  assert.equal(replayPurchaseRes.status, 409);
-
-  const instantRes = await req('/api/squares/instant-unlock', {
-    method: 'POST',
-    headers: { 'x-user-id': userId, 'Authorization': `Bearer ${userToken}` },
-    body: { squareNumber: 10 }
-  });
-  assert.equal(instantRes.status, 200);
-  assert.equal(instantRes.data.remainingCredits, 49);
-  assert.equal(instantRes.data.newScore, 4);
-
-  // Instant-unlock concurrency race protection & negative credit non-regression
-  sqliteDb.prepare(`INSERT OR REPLACE INTO user_entitlements (user_id, instant_unlock_credits, is_vip, account_tier, multiplier) VALUES (?, 1, 0, 'NORMAL', 1)`).run(user2Id);
-  sqliteDb.prepare(`UPDATE users SET instant_unlock_credits = 1 WHERE id = ?`).run(user2Id);
-
-  const [unlockRace1, unlockRace2] = await Promise.all([
-    req('/api/squares/instant-unlock', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${user2Token}` },
-      body: { squareNumber: 21 }
-    }),
-    req('/api/squares/instant-unlock', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${user2Token}` },
-      body: { squareNumber: 22 }
-    })
-  ]);
-  const raceStatuses = [unlockRace1.status, unlockRace2.status].sort((a, b) => a - b);
-  assert.deepEqual(raceStatuses, [200, 403]);
-
-  const u2AfterRaceEnt = sqliteDb.prepare('SELECT instant_unlock_credits FROM user_entitlements WHERE user_id = ?').get(user2Id);
-  const u2AfterRaceUsr = sqliteDb.prepare('SELECT instant_unlock_credits FROM users WHERE id = ?').get(user2Id);
-  assert.equal(Number(u2AfterRaceEnt.instant_unlock_credits), 0);
-  assert.equal(Number(u2AfterRaceUsr.instant_unlock_credits), 0);
+  assert.equal((await req('/api/store/verify-purchase', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: {} })).status, 404);
+  assert.equal((await req('/api/purchases/verify', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: {} })).status, 404);
+  assert.equal((await req('/api/squares/instant-unlock', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: { squareNumber: 10 } })).status, 404);
 
   // Direct DB constraint trigger must block decrementing credits below 0
   assert.throws(
@@ -520,21 +411,15 @@ async function runTests() {
   });
   assert.equal(reject2.status, 200);
   const scoreAfterReject = sqliteDb.prepare('SELECT total_score FROM user_scores WHERE user_id = ?').get(userId);
-  assert.equal(Number(scoreAfterReject.total_score), 4);
+  assert.equal(Number(scoreAfterReject.total_score), 3);
 
-  console.log('9. Testing Support Tickets, Cross-User Isolation & Concurrent daily_cycles Creation...');
-  const createTicketRes = await req('/api/support/tickets', {
+  console.log('9. Testing Removed Support Routes Return 404 & Concurrent daily_cycles Creation...');
+  const removedTicketRes = await req('/api/support/tickets', {
     method: 'POST',
     headers: { 'x-user-id': userId, 'Authorization': `Bearer ${userToken}` },
     body: { subject: 'سوال درباره امتیازات', category: 'SCORES', message: 'سلام امتیاز مربع ثبت شد یا خیر؟' }
   });
-  assert.equal(createTicketRes.status, 201);
-  const ticketId = createTicketRes.data.ticket.id;
-
-  const crossAccess = await req(`/api/support/tickets/${ticketId}`, {
-    headers: { 'x-user-id': user2Id, 'Authorization': `Bearer ${user2Token}` }
-  });
-  assert.equal(crossAccess.status, 404);
+  assert.equal(removedTicketRes.status, 404);
 
   // Concurrent daily_cycles creation for two fresh users in the exact same millisecond/second
   const u3Login = await req('/api/auth/login', {
@@ -659,7 +544,7 @@ async function runTests() {
   const comp1StillActive = sqliteDb.prepare(`SELECT status FROM competitions WHERE id = 'COMP_1'`).get();
   assert.equal(comp1StillActive.status, 'ACTIVE');
   const user1ScorePreserved = sqliteDb.prepare('SELECT total_score FROM user_scores WHERE user_id = ?').get(userId);
-  assert.equal(Number(user1ScorePreserved.total_score), 4);
+  assert.equal(Number(user1ScorePreserved.total_score), 3);
   const lockReleased = sqliteDb.prepare(`SELECT is_locked FROM competition_locks WHERE id = 'active'`).get();
   assert.equal(Number(lockReleased.is_locked), 0);
 
@@ -670,7 +555,7 @@ async function runTests() {
     body: { confirmationPhrase: 'شروع مسابقه جدید', newTitle: 'مسابقه دوم کلادفلر' }
   });
   assert.equal(startNewRes.status, 200);
-  assert.equal(startNewRes.data.archivedCompetition.totalScoreArchived, 127); // 4 (u1) + 3 (u2: 2+3-2=3) + 120 (bulk) = 127
+  assert.equal(startNewRes.data.archivedCompetition.totalScoreArchived, 123); // 3 (u1) + 0 (u2: 2-2=0) + 120 (bulk) = 123
   assert.equal(startNewRes.data.newCompetition.competitionNumber, 2);
 
   const afterResetScore = sqliteDb.prepare('SELECT total_score FROM user_scores WHERE user_id = ?').get(userId);

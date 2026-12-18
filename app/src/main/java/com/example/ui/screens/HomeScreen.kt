@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.GridView
@@ -309,14 +308,6 @@ fun HomeScreen(
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 HomeMenuRow(
-                    title = "فروشگاه و ارتقای حساب",
-                    subtitle = "بسته‌های بازگشایی آنی و افزایش ضریب",
-                    icon = Icons.Outlined.Storefront,
-                    onClick = { onNavigate(AppScreen.STORE) },
-                    modifier = Modifier.testTag("home_card_store")
-                )
-                LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                HomeMenuRow(
                     title = "سطوح عضویت",
                     subtitle = "مقایسه پنل پایه، نقره‌ای و طلایی",
                     icon = Icons.Outlined.WorkspacePremium,
@@ -325,8 +316,8 @@ fun HomeScreen(
                 )
                 LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 HomeMenuRow(
-                    title = "پشتیبانی و پیگیری",
-                    subtitle = "ارتباط مستقیم و ثبت درخواست",
+                    title = "پشتیبانی ایمیلی",
+                    subtitle = "ارتباط مستقیم از طریق ایمیل پشتیبانی",
                     icon = Icons.Outlined.SupportAgent,
                     onClick = { onNavigate(AppScreen.SUPPORT) },
                     modifier = Modifier.testTag("home_card_support")

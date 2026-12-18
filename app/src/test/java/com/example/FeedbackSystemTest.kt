@@ -63,13 +63,14 @@ class FeedbackSystemTest {
     @Test
     fun `test navigation items visibility`() {
         viewModel = MainViewModel(ApplicationProvider.getApplicationContext())
-        // Mock UI state
-        val uiState = viewModel.uiState.value
-        
-        // Verify Store exists in navigation items logic (implicitly checked by verifying navigation to STORE)
-        viewModel.navigateTo(AppScreen.STORE)
-        assertEquals(AppScreen.STORE, viewModel.uiState.value.currentScreen)
-        
+
+        // Verify Support and Membership navigation works without hitting removed store routes
+        viewModel.navigateTo(AppScreen.SUPPORT)
+        assertEquals(AppScreen.SUPPORT, viewModel.uiState.value.currentScreen)
+
+        viewModel.navigateTo(AppScreen.MEMBERSHIP)
+        assertEquals(AppScreen.MEMBERSHIP, viewModel.uiState.value.currentScreen)
+
         // Verify Squares exists
         viewModel.navigateTo(AppScreen.SQUARES)
         assertEquals(AppScreen.SQUARES, viewModel.uiState.value.currentScreen)

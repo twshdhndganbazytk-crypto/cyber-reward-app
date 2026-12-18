@@ -705,12 +705,6 @@
           </div>
           <span class="badge bg-danger rounded-pill" id="sidebarClaimsBadge">۰</span>
         </a>
-        <a class="sidebar-link" onclick="navigateTo('store')">
-          <div class="sidebar-link-content">
-            <i class="bi bi-shop"></i>
-            <span>فروشگاه و تراکنش‌ها</span>
-          </div>
-        </a>
         <a class="sidebar-link" onclick="navigateTo('ad_banners')">
           <div class="sidebar-link-content">
             <i class="bi bi-badge-ad-fill"></i>
@@ -730,13 +724,6 @@
             <i class="bi bi-megaphone-fill"></i>
             <span>مدیریت پیام ورود</span>
           </div>
-        </a>
-        <a class="sidebar-link" onclick="navigateTo('support')">
-          <div class="sidebar-link-content">
-            <i class="bi bi-headset"></i>
-            <span>پشتیبانی کاربران</span>
-          </div>
-          <span class="badge bg-danger rounded-pill" id="sidebarSupportBadge" style="display: none;">۰</span>
         </a>
       </div>
 
@@ -800,7 +787,7 @@
         <section id="section-dashboard" class="admin-section active">
           <!-- Stat Cards Row -->
           <div class="row g-3 mb-4">
-            <div class="col-sm-6 col-xl-3">
+            <div class="col-sm-6 col-xl-4">
               <div class="stat-card">
                 <div class="stat-card-icon bg-info bg-opacity-10 text-info">
                   <i class="bi bi-people-fill"></i>
@@ -809,7 +796,7 @@
                 <h3 id="totalUsers" class="gold-text mb-0">-</h3>
               </div>
             </div>
-            <div class="col-sm-6 col-xl-3">
+            <div class="col-sm-6 col-xl-4">
               <div class="stat-card">
                 <div class="stat-card-icon bg-warning bg-opacity-10 text-warning">
                   <i class="bi bi-star-fill"></i>
@@ -818,16 +805,7 @@
                 <h3 id="totalScores" class="gold-text mb-0">-</h3>
               </div>
             </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="stat-card">
-                <div class="stat-card-icon bg-success bg-opacity-10 text-success">
-                  <i class="bi bi-cart-check-fill"></i>
-                </div>
-                <div class="text-secondary small fw-bold mb-1">تراکنش‌های فروشگاه</div>
-                <h3 id="totalTransactions" class="gold-text mb-0">-</h3>
-              </div>
-            </div>
-            <div class="col-sm-6 col-xl-3">
+            <div class="col-sm-12 col-xl-4">
               <div class="stat-card">
                 <div class="stat-card-icon bg-danger bg-opacity-10 text-danger">
                   <i class="bi bi-gift-fill"></i>
@@ -841,7 +819,7 @@
           <!-- Quick Shortcuts Grid -->
           <h6 class="text-secondary fw-bold mb-3"><i class="bi bi-grid-fill me-1"></i> دسترسی سریع</h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-4 col-sm-6">
               <div class="shortcut-card" onclick="navigateTo('users')">
                 <div class="shortcut-icon"><i class="bi bi-people-fill"></i></div>
                 <div>
@@ -850,16 +828,7 @@
                 </div>
               </div>
             </div>
-            <div class="col-md-3 col-sm-6">
-              <div class="shortcut-card" onclick="navigateTo('store')">
-                <div class="shortcut-icon"><i class="bi bi-shop"></i></div>
-                <div>
-                  <div class="fw-bold">فروشگاه</div>
-                  <small class="text-secondary">تراکنش‌ها و قیمت</small>
-                </div>
-              </div>
-            </div>
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-4 col-sm-6">
               <div class="shortcut-card" onclick="navigateTo('rewards_management')">
                 <div class="shortcut-icon"><i class="bi bi-gift-fill"></i></div>
                 <div>
@@ -868,7 +837,7 @@
                 </div>
               </div>
             </div>
-            <div class="col-md-3 col-sm-6">
+            <div class="col-md-4 col-sm-12">
               <div class="shortcut-card" onclick="openAdminAuthModal()" title="کلیک برای ورود یا تغییر کلید مدیریت">
                 <div class="shortcut-icon"><i class="bi bi-shield-lock-fill text-warning"></i></div>
                 <div>
@@ -1033,123 +1002,6 @@
                 </select>
               </div>
               <div id="usersPaginationButtons" class="d-flex flex-wrap align-items-center gap-1"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ============================================================== -->
-        <section id="section-store" class="admin-section">
-          <!-- Overview Metric Cards -->
-          <div class="row g-3 mb-4">
-            <div class="col-md-3 col-6">
-              <div class="stat-card">
-                <div class="stat-card-header">
-                  <span class="stat-label">تعداد بسته‌های فروشگاه</span>
-                  <div class="stat-icon-wrap" style="color: #FFB703; background: rgba(255,183,3,0.15);">
-                    <i class="bi bi-box-seam-fill"></i>
-                  </div>
-                </div>
-                <div class="stat-value" id="storePackagesCount">۴ بسته</div>
-                <div class="stat-subtext text-warning"><i class="bi bi-check-circle me-1"></i> فعال و قابل ارتقا</div>
-              </div>
-            </div>
-            <div class="col-md-3 col-6">
-              <div class="stat-card">
-                <div class="stat-card-header">
-                  <span class="stat-label">تعداد خریدهای موفق</span>
-                  <div class="stat-icon-wrap" style="color: #10B981; background: rgba(16,185,129,0.15);">
-                    <i class="bi bi-bag-check-fill"></i>
-                  </div>
-                </div>
-                <div class="stat-value text-success" id="storeTotalPurchases">۰ تراکنش</div>
-                <div class="stat-subtext text-secondary">ثبت شده در سرور</div>
-              </div>
-            </div>
-            <div class="col-md-3 col-6">
-              <div class="stat-card">
-                <div class="stat-card-header">
-                  <span class="stat-label">مجموع فروش فروشگاه</span>
-                  <div class="stat-icon-wrap" style="color: #38BDF8; background: rgba(56,189,248,0.15);">
-                    <i class="bi bi-cash-stack"></i>
-                  </div>
-                </div>
-                <div class="stat-value text-info" id="storeTotalRevenue">۰ تومان</div>
-                <div class="stat-subtext text-secondary">درآمد ناخالص بسته‌ها</div>
-              </div>
-            </div>
-            <div class="col-md-3 col-6">
-              <div class="stat-card">
-                <div class="stat-card-header">
-                  <span class="stat-label">اتصال پرداخت مایکت</span>
-                  <div class="stat-icon-wrap" style="color: #A855F7; background: rgba(168,85,247,0.15);">
-                    <i class="bi bi-shield-check"></i>
-                  </div>
-                </div>
-                <div class="stat-value text-warning" style="font-size: 16px;" id="storeMyketStatus">آماده‌سازی کنسول</div>
-                <div class="stat-subtext text-secondary">IAB رسمی نسخه ۳ مایکت</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Product Management Card -->
-          <div class="card p-4 shadow mb-4" style="border: 1px solid #FFB703; background-color: #12253B;">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div>
-                <h4 class="gold-text fw-bold mb-1"><i class="bi bi-shop me-2"></i> مدیریت قیمت‌های فروشگاه (۴ بسته اصلی)</h4>
-                <p class="text-secondary small mb-0">امکان تغییر قیمت ۴ بسته ثابت (دو بسته مربع و دو سطح ارتقای نقره‌ای و طلایی). نام، تعداد، ضرایب و مشخصات ثابت هستند.</p>
-              </div>
-              <div class="d-flex gap-2">
-                <button class="btn btn-outline-warning btn-sm" onclick="loadStoreProducts()"><i class="bi bi-arrow-clockwise me-1"></i> بروزرسانی</button>
-              </div>
-            </div>
-
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0 text-white">
-                <thead class="table-dark" style="border-bottom: 2px solid var(--border-color);">
-                  <tr class="small text-secondary">
-                    <th>عنوان بسته</th>
-                    <th>نوع محصول</th>
-                    <th>محتوا / سهمیه</th>
-                    <th>قیمت (تومان) - قابل ویرایش</th>
-                    <th>شناسه مایکت (SKU)</th>
-                    <th>وضعیت نمایش</th>
-                    <th>عملیات ویرایش قیمت</th>
-                  </tr>
-                </thead>
-                <tbody id="storeProductsTbody">
-                  <tr><td colspan="7" class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span> در حال بارگذاری بسته‌ها...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Purchase Orders & Transactions Audit Card -->
-          <div class="card p-4 shadow" style="border: 1px solid var(--border-color); background-color: #12253B;">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div>
-                <h4 class="text-info fw-bold mb-1"><i class="bi bi-receipt-cutoff me-2"></i> گزارش تراکنش‌ها و سفارش‌های خرید مایکت</h4>
-                <p class="text-secondary small mb-0">سوابق اعتبارسنجی توکن، سفارش‌های تکمیل‌شده و لاگ خطاهای پرداخت</p>
-              </div>
-              <button class="btn btn-outline-info btn-sm" onclick="loadStorePurchases()"><i class="bi bi-arrow-clockwise me-1"></i> بروزرسانی لاگ</button>
-            </div>
-
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0 text-white">
-                <thead class="table-dark" style="border-bottom: 2px solid var(--border-color);">
-                  <tr class="small text-secondary">
-                    <th>شناسه سفارش</th>
-                    <th>کاربر / موبایل</th>
-                    <th>بسته خریداری‌شده</th>
-                    <th>مبلغ پرداختی</th>
-                    <th>توکن خرید مایکت</th>
-                    <th>وضعیت وریفای</th>
-                    <th>تاریخ ثبت</th>
-                  </tr>
-                </thead>
-                <tbody id="storePurchasesTbody">
-                  <tr><td colspan="7" class="text-center text-secondary py-4">در حال بارگذاری تراکنش‌ها...</td></tr>
-                </tbody>
-              </table>
             </div>
           </div>
         </section>
@@ -1456,102 +1308,6 @@
           </div>
         </section>
 
-        <section id="section-support" class="admin-section">
-          <!-- Stat Cards Row -->
-          <div class="row g-3 mb-4">
-            <div class="col-sm-6 col-xl-3">
-              <div class="stat-card">
-                <div class="stat-card-icon bg-info bg-opacity-10 text-info">
-                  <i class="bi bi-chat-left-text-fill"></i>
-                </div>
-                <div class="text-secondary small fw-bold mb-1">کل تیکت‌ها</div>
-                <h3 id="supportCountTotal" class="gold-text mb-0">-</h3>
-              </div>
-            </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="stat-card">
-                <div class="stat-card-icon bg-danger bg-opacity-10 text-danger">
-                  <i class="bi bi-exclamation-circle-fill"></i>
-                </div>
-                <div class="text-secondary small fw-bold mb-1">جدید / بی‌پاسخ</div>
-                <h3 id="supportCountNew" class="text-danger mb-0">-</h3>
-              </div>
-            </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="stat-card">
-                <div class="stat-card-icon bg-warning bg-opacity-10 text-warning">
-                  <i class="bi bi-clock-history"></i>
-                </div>
-                <div class="text-secondary small fw-bold mb-1">در حال بررسی</div>
-                <h3 id="supportCountInProgress" class="text-warning mb-0">-</h3>
-              </div>
-            </div>
-            <div class="col-sm-6 col-xl-3">
-              <div class="stat-card">
-                <div class="stat-card-icon bg-success bg-opacity-10 text-success">
-                  <i class="bi bi-check-all"></i>
-                </div>
-                <div class="text-secondary small fw-bold mb-1">پاسخ داده شده</div>
-                <h3 id="supportCountAnswered" class="text-success mb-0">-</h3>
-              </div>
-            </div>
-          </div>
-
-          <div class="card p-4 shadow">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom border-secondary">
-              <div>
-                <h4 class="gold-text mb-1"><i class="bi bi-headset text-warning me-2"></i> مرکز پشتیبانی و تیکت‌ها</h4>
-                <p class="text-secondary small mb-0">فهرست پیام‌های دریافتی از کاربران و پاسخگویی آنلاین</p>
-              </div>
-              <div class="d-flex gap-2 flex-wrap">
-                <select id="supportStatusFilter" class="form-select form-select-sm form-select-dark" style="width: 140px;" onchange="filterSupportTickets()">
-                  <option value="ALL">همه وضعیت‌ها</option>
-                  <option value="NEW">جدید</option>
-                  <option value="IN_PROGRESS">در حال بررسی</option>
-                  <option value="ANSWERED">پاسخ داده شده</option>
-                  <option value="CLOSED">بسته شده</option>
-                </select>
-                <select id="supportCategoryFilter" class="form-select form-select-sm form-select-dark" style="width: 140px;" onchange="filterSupportTickets()">
-                  <option value="ALL">همه موضوعات</option>
-                  <option value="SCORES">امتیازها</option>
-                  <option value="ADS">تبلیغات</option>
-                  <option value="PRIZES">جوایز</option>
-                  <option value="PURCHASE">خرید</option>
-                  <option value="OTHER">سایر</option>
-                </select>
-                <div style="width: 200px;">
-                  <input type="text" id="supportSearchInput" class="form-control form-control-sm form-control-dark" placeholder="جستجو کد یا شماره..." oninput="filterSupportTickets()">
-                </div>
-                <button class="btn btn-sm btn-outline-warning" onclick="loadAdminSupportTickets()">
-                  <i class="bi bi-arrow-clockwise"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="mb-3 small text-secondary" id="supportFilterSummary">در حال دریافت آمار...</div>
-
-            <div class="table-responsive">
-              <table class="table table-dark table-hover table-striped rounded align-middle">
-                <thead>
-                  <tr class="text-secondary small">
-                    <th style="width: 110px;">کد پیگیری</th>
-                    <th>نام کاربر / موبایل</th>
-                    <th>دسته</th>
-                    <th>موضوع تیکت</th>
-                    <th>وضعیت</th>
-                    <th>آخرین پیام</th>
-                    <th>بروزرسانی</th>
-                    <th style="width: 100px;">عملیات</th>
-                  </tr>
-                </thead>
-                <tbody id="supportTicketsTbody">
-                  <tr><td colspan="8" class="text-center py-4 text-secondary">در حال بارگذاری تیکت‌های پشتیبانی...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
         <!-- ============================================================== -->
         <!-- SECTION 9: تنظیمات و دسترسی (Settings) -->
         <!-- ============================================================== -->
@@ -1703,66 +1459,8 @@
   </div>
 
   <!-- ============================================================== -->
-  <!-- MODALS (Support Conversation, Announcement, Start Competition, Archive) -->
+  <!-- MODALS (Announcement, Start Competition, Archive) -->
   <!-- ============================================================== -->
-
-  <!-- Modal: Support Ticket Conversation & Reply -->
-  <div class="modal fade modal-dark" id="ticketConversationModal" tabindex="-1" aria-labelledby="ticketConvModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content" style="background-color: #12253B; border: 1px solid var(--border-color); color: #fff;">
-        <div class="modal-header border-secondary">
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-chat-left-text-fill text-info fs-5"></i>
-            <div>
-              <h5 class="modal-title text-white fw-bold" id="ticketConvTitle">گفت‌وگوی تیکت</h5>
-              <div class="small text-secondary">
-                کد پیگیری: <span id="ticketConvCode" class="text-warning fw-bold">-</span> |
-                کاربر: <span id="ticketConvUser" class="text-white">-</span> (<span id="ticketConvPhone" class="text-info">-</span>)
-              </div>
-            </div>
-          </div>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="بستن"></button>
-        </div>
-        <div class="modal-body p-3">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-2 rounded mb-3" style="background: #0B192C; border: 1px solid var(--border-color);">
-            <div>
-              <span class="badge bg-secondary me-1" id="ticketConvCategory">-</span>
-              <span class="badge bg-primary" id="ticketConvStatusBadge">-</span>
-              <span class="text-secondary small ms-2">ثبت: <span id="ticketConvCreated">-</span></span>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <label class="text-secondary small">تغییر وضعیت:</label>
-              <select id="ticketConvStatusSelect" class="form-select form-select-sm form-select-dark" style="width: auto;" onchange="updateTicketStatusFromSelect()">
-                <option value="NEW">جدید</option>
-                <option value="IN_PROGRESS">در حال بررسی</option>
-                <option value="ANSWERED">پاسخ داده شد</option>
-                <option value="CLOSED">بسته شد</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="ticketMessagesContainer" class="p-3 rounded mb-3" style="max-height: 380px; overflow-y: auto; background-color: #0B192C; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 12px;">
-            <div class="text-center text-secondary py-3">در حال بارگذاری پیام‌ها...</div>
-          </div>
-
-          <div id="ticketReplyBox">
-            <label class="form-label text-warning small fw-bold"><i class="bi bi-reply-fill"></i> ارسال پاسخ مدیریت به کاربر:</label>
-            <textarea id="adminReplyTextarea" rows="3" class="form-control form-control-dark mb-2" placeholder="متن پاسخ مدیریت را اینجا بنویسید..."></textarea>
-            <div class="d-flex justify-content-between align-items-center">
-              <div class="form-check form-check-inline small">
-                <input class="form-check-input" type="checkbox" id="replySetAnswered" checked>
-                <label class="form-check-label text-secondary" for="replySetAnswered">تغییر خودکار وضعیت به «پاسخ داده شد»</label>
-              </div>
-              <button type="button" class="btn btn-gold btn-sm px-4 fw-bold" id="sendReplyBtn" onclick="sendAdminReply()">
-                <span id="sendReplySpinner" class="spinner-border spinner-border-sm d-none me-1" role="status"></span>
-                <i class="bi bi-send-fill me-1"></i> ثبت و ارسال پاسخ
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal: Create / Edit Home Announcement -->
   <div class="modal fade modal-dark" id="announcementModal" tabindex="-1" aria-labelledby="announcementModalLabel" aria-hidden="true">
@@ -1966,79 +1664,6 @@
         </div>
         <div class="modal-footer border-secondary">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">بستن</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Add/Edit Store Product -->
-  <div class="modal fade modal-dark" id="storeProductModal" tabindex="-1" aria-labelledby="storeProductModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content" style="background-color: #12253B; border: 1px solid var(--border-color); color: #fff;">
-        <div class="modal-header border-secondary">
-          <h5 class="modal-title gold-text fw-bold" id="storeProductModalLabel"><i class="bi bi-shop me-2"></i> افزودن / ویرایش بسته فروشگاه</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <form id="storeProductForm" onsubmit="saveStoreProduct(event)">
-            <input type="hidden" id="storeProdId" value="">
-            
-            <div class="row g-3">
-              <div class="col-md-8">
-                <label class="form-label text-secondary small fw-bold">عنوان بسته (ثابت):</label>
-                <input type="text" id="storeProdTitle" class="form-control form-control-dark bg-secondary text-white" readonly>
-                <div class="form-text text-warning small">نام و مشخصات بسته ثابت است و قابل تغییر نیست.</div>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label text-secondary small fw-bold">برچسب اختصاصی (Badge):</label>
-                <input type="text" id="storeProdBadge" class="form-control form-control-dark" placeholder="مثلاً: پرطرفدار، ویژه">
-              </div>
-
-              <div class="col-12">
-                <label class="form-label text-secondary small fw-bold">توضیحات و مزایای بسته:</label>
-                <textarea id="storeProdDesc" rows="2" class="form-control form-control-dark" placeholder="توضیحات..."></textarea>
-              </div>
-
-              <div class="col-md-4">
-                <label class="form-label text-secondary small fw-bold">نوع محصول (ثابت):</label>
-                <input type="text" id="storeProdTypeDisplay" class="form-control form-control-dark bg-secondary text-white" readonly>
-                <input type="hidden" id="storeProdType" value="SQUARE_UNLOCK">
-              </div>
-              <div class="col-md-4">
-                <label class="form-label text-secondary small fw-bold" id="storeUnitsLabel">مقدار / تعداد مربع (ثابت):</label>
-                <input type="number" id="storeProdUnits" class="form-control form-control-dark bg-secondary text-white" readonly>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label text-secondary small fw-bold text-warning">قیمت جدید به تومان (قابل ویرایش):</label>
-                <input type="number" id="storeProdPrice" class="form-control form-control-dark border-warning text-warning fw-bold" min="0" step="1000" placeholder="مثلاً: 99000" required>
-              </div>
-
-              <div class="col-md-6">
-                <label class="form-label text-secondary small fw-bold">شناسه مایکت SKU (ثابت):</label>
-                <input type="text" id="storeProdSku" class="form-control form-control-dark font-monospace bg-secondary text-white" readonly>
-              </div>
-              <div class="col-md-6">
-                <label class="form-label text-secondary small fw-bold">ترتیب نمایش:</label>
-                <input type="number" id="storeProdSort" class="form-control form-control-dark" min="1" value="1">
-              </div>
-
-              <div class="col-12 mt-3">
-                <div class="form-check form-switch mb-2">
-                  <input class="form-check-input" type="checkbox" id="storeProdIsActive" checked>
-                  <label class="form-check-label text-white fw-bold" for="storeProdIsActive">نمایش فعال در فروشگاه اپلیکیشن</label>
-                </div>
-                <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" id="storeProdIsReadyInMyket">
-                  <label class="form-check-label text-info fw-bold" for="storeProdIsReadyInMyket">محصول در کنسول مایکت تایید شده و آماده فروش است</label>
-                </div>
-              </div>
-            </div>
-
-            <div class="modal-footer border-secondary mt-4 pb-0 px-0">
-              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
-              <button type="submit" class="btn btn-warning fw-bold"><i class="bi bi-save me-1"></i> ذخیره تغییرات بسته</button>
-            </div>
-          </form>
         </div>
       </div>
     </div>
@@ -2389,25 +2014,17 @@
     let usersCurrentPage = 1;
     let usersPageSize = 25;
     let cachedAnnouncements = [];
-    let cachedTickets = [];
-    let currentOpenTicket = null;
     let currentActiveAnn = null;
     let currentActiveComp = null;
     let bootstrapStartModal = null;
     let bootstrapArchiveModal = null;
     let bootstrapAnnModal = null;
-    let bootstrapTicketModal = null;
-    let bootstrapStoreModal = null;
-    let cachedStoreProducts = [];
-    let cachedStorePurchases = [];
 
     // Navigation section titles mapping
     const SECTION_TITLES = {
       'dashboard': { title: 'داشبورد اصلی', icon: 'bi-speedometer2' },
       'users': { title: 'مدیریت کاربران', icon: 'bi-people-fill' },
       'rewards_management': { title: 'جوایز و بنر هدیه', icon: 'bi-gift-fill' },
-      'store': { title: 'فروشگاه و تراکنش‌ها', icon: 'bi-shop' },
-      'support': { title: 'پشتیبانی و تیکت‌ها', icon: 'bi-headset' },
       'settings': { title: 'تنظیمات پنل', icon: 'bi-gear-fill' },
       'login_notification': { title: 'مدیریت پیام ورود', icon: 'bi-megaphone-fill' },
       'ad_banners': { title: 'مدیریت بنرهای تبلیغاتی', icon: 'bi-badge-ad-fill' }
@@ -2444,10 +2061,7 @@
       }
 
       // Trigger Section Specific Data Loading
-      if (sectionId === 'store') {
-        loadStoreProducts();
-        loadStorePurchases();
-      } else if (sectionId === 'rewards_management' || sectionId === 'rewards') {
+      if (sectionId === 'rewards_management' || sectionId === 'rewards') {
         loadRewardsData();
         loadRewardAppearance();
         loadRewardClaims();
@@ -2455,8 +2069,6 @@
         loadRewardAppearance();
       } else if (sectionId === 'reward_claims') {
         loadRewardClaims();
-      } else if (sectionId === 'support') {
-        loadAdminSupportTickets();
       } else if (sectionId === 'login_notification') {
         loadLoginNotification();
       } else if (sectionId === 'ad_banners') {
@@ -2499,9 +2111,6 @@
 
         const annModalEl = document.getElementById('announcementModal');
         if (annModalEl) bootstrapAnnModal = new bootstrap.Modal(annModalEl);
-
-        const tModalEl = document.getElementById('ticketConversationModal');
-        if (tModalEl) bootstrapTicketModal = new bootstrap.Modal(tModalEl);
       }
 
       // Handle Initial Navigation from Hash
@@ -2971,11 +2580,8 @@
         setElText('totalScores', (data.totalScoresSum || 0) + ' امتیاز');
 
         // Fetch additional stats in background
-        await Promise.allSettled([loadStorePurchases(), loadRewardClaims()]);
-        
-        const successCount = cachedStorePurchases.filter(p => p.status === 'SUCCESS').length;
-        setElText('totalTransactions', successCount + ' موفق');
-        
+        await Promise.allSettled([loadRewardClaims()]);
+
         const pendingCount = cachedClaims.filter(c => c.status === 'PENDING').length;
         setElText('totalClaims', pendingCount + ' جدید');
 
@@ -3040,9 +2646,6 @@
         pruneSelectedUsers(cachedUsers);
         filterUsers(false);
         renderSessions(data.recentSessions || []);
-
-        // Load Support Tickets
-        loadAdminSupportTickets();
 
       } catch (err) {
         if (authBadge) {
@@ -3954,9 +3557,6 @@
       }
     }
 
-    // ====================================================================
-    // Support Tickets Management
-    // ====================================================================
     function escapeHtml(str) {
       if (!str) return '';
       return String(str)
@@ -3965,308 +3565,6 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
-    }
-
-    const SUPPORT_CATEGORY_MAP = {
-      'SCORES': { label: 'امتیازها', icon: 'bi-star-fill text-warning' },
-      'ADS': { label: 'تبلیغات', icon: 'bi-play-circle-fill text-info' },
-      'PRIZES': { label: 'جوایز', icon: 'bi-gift-fill text-primary' },
-      'MEMBERSHIP': { label: 'عضویت', icon: 'bi-award-fill text-warning' },
-      'PURCHASE': { label: 'خرید', icon: 'bi-cart-check-fill text-success' },
-      'LOGIN': { label: 'مشکل ورود', icon: 'bi-key-fill text-danger' },
-      'OTHER': { label: 'سایر موارد', icon: 'bi-question-circle text-secondary' }
-    };
-
-    const SUPPORT_STATUS_MAP = {
-      'NEW': { label: 'جدید / بی‌پاسخ', cls: 'badge bg-danger' },
-      'IN_PROGRESS': { label: 'در حال بررسی', cls: 'badge bg-warning text-dark' },
-      'ANSWERED': { label: 'پاسخ داده شد', cls: 'badge bg-success' },
-      'CLOSED': { label: 'بسته شده', cls: 'badge bg-secondary' }
-    };
-
-    async function loadAdminSupportTickets() {
-      const key = getAdminKey();
-      try {
-        const res = await fetch('/api/admin/support/tickets', {
-          headers: { 'x-admin-key': key }
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data.success) {
-          cachedTickets = data.tickets || [];
-
-          // Update Counters
-          if (data.stats) {
-            setElText('supportCountTotal', data.stats.total || 0);
-            setElText('supportCountNew', data.stats.newCount || 0);
-            setElText('supportCountInProgress', data.stats.inProgressCount || 0);
-            setElText('supportCountAnswered', data.stats.answeredCount || 0);
-
-            // Sidebar notification badge
-            const sideBadge = document.getElementById('sidebarSupportBadge');
-            if (sideBadge) {
-              if (data.stats.newCount > 0) {
-                sideBadge.innerText = data.stats.newCount;
-                sideBadge.style.display = 'inline-block';
-              } else {
-                sideBadge.style.display = 'none';
-              }
-            }
-          }
-
-          filterSupportTickets();
-        }
-      } catch (err) {
-        console.warn('[Support Tickets Fetch Error]', err.message);
-      }
-    }
-
-    function filterSupportTickets() {
-      const search = (document.getElementById('supportSearchInput')?.value || '').trim().toLowerCase();
-      const statusFilter = document.getElementById('supportStatusFilter')?.value || 'ALL';
-      const categoryFilter = document.getElementById('supportCategoryFilter')?.value || 'ALL';
-
-      let filtered = cachedTickets.slice();
-
-      if (statusFilter !== 'ALL') {
-        filtered = filtered.filter(t => t.status === statusFilter);
-      }
-
-      if (categoryFilter !== 'ALL') {
-        filtered = filtered.filter(t => t.category === categoryFilter);
-      }
-
-      if (search) {
-        filtered = filtered.filter(t => 
-          (t.trackingCode && t.trackingCode.toLowerCase().includes(search)) ||
-          (t.phoneNumber && t.phoneNumber.includes(search)) ||
-          (t.userName && t.userName.toLowerCase().includes(search)) ||
-          (t.subject && t.subject.toLowerCase().includes(search)) ||
-          (t.lastMessage && t.lastMessage.toLowerCase().includes(search))
-        );
-      }
-
-      setElText('supportFilterSummary', `${filtered.length} تیکت از ${cachedTickets.length}`);
-      renderSupportTickets(filtered);
-    }
-
-    function renderSupportTickets(tickets) {
-      const tbody = document.getElementById('supportTicketsTbody');
-      if (!tbody) return;
-
-      if (!tickets || tickets.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-secondary">هیچ تیکت پشتیبانی متناسب با فیلتر یافت نشد.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = tickets.map(t => {
-        const cat = SUPPORT_CATEGORY_MAP[t.category] || SUPPORT_CATEGORY_MAP['OTHER'];
-        const stat = SUPPORT_STATUS_MAP[t.status] || SUPPORT_STATUS_MAP['NEW'];
-        const updateDate = new Date(t.updatedAtMs).toLocaleDateString('fa-IR', {
-          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-        });
-
-        const snippet = t.lastMessage ? (t.lastMessage.length > 40 ? t.lastMessage.substring(0, 40) + '...' : t.lastMessage) : '-';
-        const senderBadge = t.lastSenderType === 'ADMIN' 
-          ? '<span class="badge bg-info text-dark" style="font-size:0.65rem;">مدیر</span> ' 
-          : '<span class="badge bg-secondary" style="font-size:0.65rem;">کاربر</span> ';
-
-        return `
-          <tr>
-            <td><strong class="text-warning">${escapeHtml(t.trackingCode)}</strong></td>
-            <td>
-              <div class="fw-bold text-white">${escapeHtml(t.userName)}</div>
-              <small class="text-secondary" style="direction:ltr; display:inline-block;">${escapeHtml(t.phoneNumber)}</small>
-            </td>
-            <td>
-              <span class="small text-nowrap"><i class="bi ${cat.icon} me-1"></i> ${cat.label}</span>
-            </td>
-            <td>
-              <div class="text-white text-truncate" style="max-width: 180px;">${escapeHtml(t.subject)}</div>
-            </td>
-            <td><span class="${stat.cls}">${stat.label}</span></td>
-            <td>
-              <small class="text-light" style="max-width: 220px; display:inline-block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${senderBadge}${escapeHtml(snippet)}
-              </small>
-            </td>
-            <td><small class="text-secondary">${updateDate}</small></td>
-            <td>
-              <button class="btn btn-sm btn-outline-info" onclick="openSupportTicketModal('${t.id}')">
-                <i class="bi bi-chat-dots me-1"></i> پاسخ
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    async function openSupportTicketModal(ticketId) {
-      currentOpenTicket = null;
-      const key = getAdminKey();
-
-      setElText('ticketConvTitle', 'در حال بارگذاری...');
-      setElText('ticketConvCode', '...');
-      setElText('ticketConvUser', '...');
-      setElText('ticketConvPhone', '...');
-      setElHtml('ticketMessagesContainer', '<div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>در حال دریافت پیام‌ها...</div>');
-      
-      const replyArea = document.getElementById('adminReplyTextarea');
-      if (replyArea) replyArea.value = '';
-
-      if (bootstrapTicketModal) bootstrapTicketModal.show();
-
-      try {
-        const res = await fetch(`/api/admin/support/tickets/${ticketId}`, {
-          headers: { 'x-admin-key': key }
-        });
-        if (!res.ok) throw new Error('خطا در دریافت تیکت');
-        const data = await res.json();
-        if (data.success && data.ticket) {
-          currentOpenTicket = data.ticket;
-          renderTicketConversation(data.ticket, data.messages || []);
-        }
-      } catch (err) {
-        setElHtml('ticketMessagesContainer', `<div class="alert alert-danger mb-0">${escapeHtml(err.message)}</div>`);
-      }
-    }
-
-    function renderTicketConversation(ticket, messages) {
-      setElText('ticketConvTitle', ticket.subject);
-      setElText('ticketConvCode', ticket.trackingCode);
-      setElText('ticketConvUser', ticket.userName);
-      setElText('ticketConvPhone', ticket.phoneNumber);
-
-      const cat = SUPPORT_CATEGORY_MAP[ticket.category] || SUPPORT_CATEGORY_MAP['OTHER'];
-      const stat = SUPPORT_STATUS_MAP[ticket.status] || SUPPORT_STATUS_MAP['NEW'];
-      setElText('ticketConvCategory', cat.label);
-      setElClass('ticketConvStatusBadge', stat.cls);
-      setElText('ticketConvStatusBadge', stat.label);
-
-      const createdDate = new Date(ticket.createdAtMs).toLocaleDateString('fa-IR', {
-        year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
-      });
-      setElText('ticketConvCreated', createdDate);
-
-      const select = document.getElementById('ticketConvStatusSelect');
-      if (select) select.value = ticket.status;
-
-      const container = document.getElementById('ticketMessagesContainer');
-      if (!container) return;
-
-      if (!messages || messages.length === 0) {
-        container.innerHTML = '<div class="text-center text-secondary py-3">هیچ پیامی ثبت نشده است.</div>';
-        return;
-      }
-
-      container.innerHTML = messages.map(m => {
-        const isUser = m.senderType === 'USER';
-        const timeStr = new Date(m.createdAtMs).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
-        const dateStr = new Date(m.createdAtMs).toLocaleDateString('fa-IR', { month: 'short', day: 'numeric' });
-
-        if (isUser) {
-          return `
-            <div class="d-flex flex-column align-items-start" style="max-width: 85%; align-self: flex-start;">
-              <div class="d-flex align-items-center gap-1 mb-1">
-                <span class="badge bg-secondary" style="font-size: 0.7rem;"><i class="bi bi-person-fill"></i> ${escapeHtml(m.senderName || 'کاربر')}</span>
-                <span class="text-secondary small" style="font-size: 0.72rem;">${dateStr} ${timeStr}</span>
-              </div>
-              <div class="p-3 rounded-3 text-white" style="background-color: #1E3E62; border: 1px solid #2E5077; white-space: pre-line; word-break: break-word;">
-                ${escapeHtml(m.messageText)}
-              </div>
-            </div>
-          `;
-        } else {
-          return `
-            <div class="d-flex flex-column align-items-end" style="max-width: 85%; align-self: flex-end;">
-              <div class="d-flex align-items-center gap-1 mb-1">
-                <span class="text-secondary small" style="font-size: 0.72rem;">${dateStr} ${timeStr}</span>
-                <span class="badge bg-warning text-dark fw-bold" style="font-size: 0.7rem;"><i class="bi bi-shield-check"></i> پاسخ پشتیبانی مدیریت</span>
-              </div>
-              <div class="p-3 rounded-3 text-dark fw-medium" style="background-color: #FFB703; border: 1px solid #FB8500; white-space: pre-line; word-break: break-word;">
-                ${escapeHtml(m.messageText)}
-              </div>
-            </div>
-          `;
-        }
-      }).join('');
-
-      container.scrollTop = container.scrollHeight;
-    }
-
-    async function sendAdminReply() {
-      if (!currentOpenTicket) return;
-      const textarea = document.getElementById('adminReplyTextarea');
-      const text = textarea ? textarea.value.trim() : '';
-      if (!text) {
-        alert('لطفاً متن پاسخ را وارد نمایید.');
-        return;
-      }
-
-      const shouldSetAnswered = document.getElementById('replySetAnswered')?.checked;
-      const newStatus = shouldSetAnswered ? 'ANSWERED' : currentOpenTicket.status;
-
-      const btn = document.getElementById('sendReplyBtn');
-      const spinner = document.getElementById('sendReplySpinner');
-      if (btn) btn.setAttribute('disabled', 'true');
-      if (spinner) spinner.classList.remove('d-none');
-
-      const key = getAdminKey();
-      try {
-        const res = await fetch(`/api/admin/support/tickets/${currentOpenTicket.id}/messages`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-key': key
-          },
-          body: JSON.stringify({ message: text, newStatus })
-        });
-
-        const data = await res.json();
-        if (data.success) {
-          if (textarea) textarea.value = '';
-          await openSupportTicketModal(currentOpenTicket.id);
-          loadAdminSupportTickets();
-        } else {
-          alert('خطا: ' + (data.error || 'ارسال پاسخ ناموفق بود'));
-        }
-      } catch (err) {
-        alert('خطای ارتباط: ' + err.message);
-      } finally {
-        if (btn) btn.removeAttribute('disabled');
-        if (spinner) spinner.classList.add('d-none');
-      }
-    }
-
-    async function updateTicketStatusFromSelect() {
-      if (!currentOpenTicket) return;
-      const select = document.getElementById('ticketConvStatusSelect');
-      const status = select ? select.value : null;
-      if (!status) return;
-      const key = getAdminKey();
-
-      try {
-        const res = await fetch(`/api/admin/support/tickets/${currentOpenTicket.id}/status`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-key': key
-          },
-          body: JSON.stringify({ status })
-        });
-        const data = await res.json();
-        if (data.success) {
-          currentOpenTicket.status = status;
-          const stat = SUPPORT_STATUS_MAP[status] || SUPPORT_STATUS_MAP['NEW'];
-          setElClass('ticketConvStatusBadge', stat.cls);
-          setElText('ticketConvStatusBadge', stat.label);
-          loadAdminSupportTickets();
-        } else {
-          alert('خطا: ' + (data.error || 'تغییر وضعیت ناموفق بود'));
-        }
-      } catch (err) {
-        alert('خطای ارتباط: ' + err.message);
-      }
     }
 
     // ====================================================================
@@ -4336,250 +3634,6 @@
       } finally {
         if (btn) btn.removeAttribute('disabled');
         if (spinner) spinner.classList.add('d-none');
-      }
-    }
-
-    // ==============================================================
-    // Store Management Functions
-    // ==============================================================
-    function toggleStoreUnitsLabel() {
-      const type = document.getElementById('storeProdType')?.value;
-      const label = document.getElementById('storeUnitsLabel');
-      const unitsInput = document.getElementById('storeProdUnits');
-      if (type === 'ACCOUNT_UPGRADE') {
-        if (label) label.innerText = 'سطح ارتقا (۱ = VIP کامل):';
-        if (unitsInput) unitsInput.value = 1;
-      } else {
-        if (label) label.innerText = 'تعداد مربع‌های اعطایی:';
-        if (unitsInput && unitsInput.value == 1) unitsInput.value = 10;
-      }
-    }
-
-    async function loadStoreProducts() {
-      const tbody = document.getElementById('storeProductsTbody');
-      const key = getAdminKey();
-
-      try {
-        const res = await fetch('/api/admin/store/products', {
-          headers: { 'x-admin-key': key }
-        });
-        if (!res.ok) throw new Error('خطا در دریافت بسته‌ها (کد ' + res.status + ')');
-        const data = await res.json();
-        cachedStoreProducts = data.products || [];
-
-        // Update counts
-        const countEl = document.getElementById('storePackagesCount');
-        if (countEl) countEl.innerText = `${cachedStoreProducts.length} بسته`;
-        const sidebarBadge = document.getElementById('sidebarStoreBadge');
-        if (sidebarBadge) sidebarBadge.innerText = `${cachedStoreProducts.length} بسته`;
-
-        if (!tbody) return;
-        if (cachedStoreProducts.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8" class="text-center text-secondary py-4">هیچ بسته‌ای در فروشگاه تعریف نشده است.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = cachedStoreProducts.map(p => {
-          const typeLabel = p.product_type === 'ACCOUNT_UPGRADE' 
-            ? '<span class="badge bg-warning text-dark"><i class="bi bi-star-fill me-1"></i> ارتقای سطح حساب</span>' 
-            : '<span class="badge bg-primary"><i class="bi bi-grid-fill me-1"></i> بازگشایی مربع</span>';
-          
-          let unitsLabel = '';
-          if (p.id === 'pkg_upgrade_silver') {
-            unitsLabel = '<span class="badge bg-info text-dark">ضریب ۳ برابری (۳X)</span>';
-          } else if (p.id === 'pkg_upgrade_gold') {
-            unitsLabel = '<span class="badge bg-warning text-dark">ضریب ۶ برابری (۶X)</span>';
-          } else {
-            unitsLabel = `<strong class="text-warning">${Number(p.units_granted).toLocaleString('fa-IR')}</strong> مربع`;
-          }
-
-          const priceFormatted = Number(p.price_toman).toLocaleString('fa-IR') + ' تومان';
-
-          const myketStatus = p.is_ready_in_myket
-            ? '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> فعال در مایکت</span>'
-            : '<span class="badge bg-secondary"><i class="bi bi-clock me-1"></i> در حال آماده‌سازی</span>';
-
-          const activeBadge = p.is_active
-            ? '<span class="badge bg-success-subtle text-success border border-success">نمایش فعال</span>'
-            : '<span class="badge bg-danger-subtle text-danger border border-danger">مخفی / غیرفعال</span>';
-
-          const badgeDisplay = p.badge ? `<span class="badge bg-dark border border-warning text-warning ms-1">${escapeHtml(p.badge)}</span>` : '';
-
-          return `
-            <tr>
-              <td>
-                <div class="fw-bold text-white">${escapeHtml(p.title)} ${badgeDisplay}</div>
-                <div class="text-secondary small text-truncate" style="max-width: 250px;">${escapeHtml(p.description)}</div>
-              </td>
-              <td>${typeLabel}</td>
-              <td>${unitsLabel}</td>
-              <td class="fw-bold text-info">${priceFormatted}</td>
-              <td><code class="text-warning" style="font-size: 11px;">${escapeHtml(p.myket_sku)}</code></td>
-              <td>${myketStatus}</td>
-              <td>${activeBadge}</td>
-              <td>
-                <button class="btn btn-warning btn-sm" onclick="openEditProductModal('${p.id}')" title="ویرایش قیمت"><i class="bi bi-pencil-fill me-1"></i> ویرایش قیمت</button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      } catch (err) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">خطا: ${escapeHtml(err.message)}</td></tr>`;
-      }
-    }
-
-    async function loadStorePurchases() {
-      const tbody = document.getElementById('storePurchasesTbody');
-      const key = getAdminKey();
-
-      try {
-        const res = await fetch('/api/admin/store/purchases', {
-          headers: { 'x-admin-key': key }
-        });
-        if (!res.ok) throw new Error('خطا در دریافت سوابق تراکنش‌ها');
-        const data = await res.json();
-        cachedStorePurchases = data.purchases || [];
-
-        // Update metric summaries
-        const purchasesCountEl = document.getElementById('storeTotalPurchases');
-        if (purchasesCountEl) purchasesCountEl.innerText = `${cachedStorePurchases.length} تراکنش`;
-
-        let totalRev = 0;
-        cachedStorePurchases.forEach(item => {
-          if (item.status === 'SUCCESS') totalRev += Number(item.amount || 0);
-        });
-        const revEl = document.getElementById('storeTotalRevenue');
-        if (revEl) revEl.innerText = `${totalRev.toLocaleString('fa-IR')} تومان`;
-
-        if (!tbody) return;
-        if (cachedStorePurchases.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" class="text-center text-secondary py-4">تاکنون تراکنشی ثبت نشده است.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = cachedStorePurchases.map(row => {
-          const userMasked = (row.first_name || '') + ' ' + (row.last_name || '') + (row.phone_number ? ` (${row.phone_number})` : '');
-          const statusBadge = row.status === 'SUCCESS' 
-            ? '<span class="badge bg-success"><i class="bi bi-check-lg me-1"></i> تایید شده</span>'
-            : `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i> ${escapeHtml(row.status)}</span>`;
-
-          const tokenDisplay = row.purchase_token 
-            ? `<code class="text-secondary" style="font-size: 11px;">${escapeHtml(row.purchase_token.substring(0, 16))}...</code>`
-            : '<span class="text-muted small">ندارد</span>';
-
-          const dateStr = row.created_at ? new Date(row.created_at).toLocaleString('fa-IR') : '—';
-
-          return `
-            <tr>
-              <td><span class="font-monospace small text-info">${escapeHtml(row.purchase_id)}</span></td>
-              <td><span class="small text-white">${escapeHtml(userMasked || row.user_id)}</span></td>
-              <td><strong>${escapeHtml(row.product_title || row.product_id)}</strong></td>
-              <td class="text-warning fw-bold">${Number(row.amount).toLocaleString('fa-IR')} تومان</td>
-              <td>${tokenDisplay}</td>
-              <td>${statusBadge}</td>
-              <td class="small text-secondary">${dateStr}</td>
-            </tr>
-          `;
-        }).join('');
-      } catch (err) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">خطا: ${escapeHtml(err.message)}</td></tr>`;
-      }
-    }
-
-    function openAddProductModal() {
-      alert('امکان افزودن بسته جدید وجود ندارد. فروشگاه شامل ۴ بسته ثابت (۲ بسته بازگشایی مربع و ۲ بسته ارتقای نقره‌ای و طلایی) است و فقط ویرایش قیمت مجاز است.');
-    }
-
-    function openEditProductModal(id) {
-      const prod = cachedStoreProducts.find(p => p.id === id);
-      if (!prod) return;
-
-      document.getElementById('storeProdId').value = prod.id;
-      document.getElementById('storeProdTitle').value = prod.title || '';
-      document.getElementById('storeProdDesc').value = prod.description || '';
-      document.getElementById('storeProdType').value = prod.product_type || 'SQUARE_UNLOCK';
-      document.getElementById('storeProdTypeDisplay').value = (prod.product_type === 'ACCOUNT_UPGRADE' ? 'ارتقای حساب کاربری (VIP)' : 'بازگشایی مربع مسابقه');
-      document.getElementById('storeProdUnits').value = prod.units_granted || 10;
-      document.getElementById('storeProdPrice').value = prod.price_toman || 0;
-      document.getElementById('storeProdSku').value = prod.myket_sku || '';
-      document.getElementById('storeProdBadge').value = prod.badge || '';
-      document.getElementById('storeProdSort').value = prod.sort_order || 1;
-      document.getElementById('storeProdIsActive').checked = Boolean(prod.is_active);
-      document.getElementById('storeProdIsReadyInMyket').checked = Boolean(prod.is_ready_in_myket);
-
-      document.getElementById('storeProductModalLabel').innerHTML = '<i class="bi bi-pencil-square me-2"></i> ویرایش قیمت بسته فروشگاه';
-      if (!bootstrapStoreModal) {
-        bootstrapStoreModal = new bootstrap.Modal(document.getElementById('storeProductModal'));
-      }
-      bootstrapStoreModal.show();
-    }
-
-    async function saveStoreProduct(event) {
-      event.preventDefault();
-      const id = document.getElementById('storeProdId').value.trim();
-      const title = document.getElementById('storeProdTitle').value.trim();
-      const description = document.getElementById('storeProdDesc').value.trim();
-      const product_type = document.getElementById('storeProdType').value;
-      const units_granted = Number(document.getElementById('storeProdUnits').value);
-      const price_toman = Number(document.getElementById('storeProdPrice').value);
-      const myket_sku = document.getElementById('storeProdSku').value.trim();
-      const badge = document.getElementById('storeProdBadge').value.trim();
-      const sort_order = Number(document.getElementById('storeProdSort').value);
-      const is_active = document.getElementById('storeProdIsActive').checked;
-      const is_ready_in_myket = document.getElementById('storeProdIsReadyInMyket').checked;
-
-      const key = getAdminKey();
-      try {
-        const res = await fetch('/api/admin/store/products', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-key': key
-          },
-          body: JSON.stringify({
-            id: id || undefined,
-            title,
-            description,
-            product_type,
-            units_granted,
-            price_toman,
-            myket_sku,
-            badge,
-            sort_order,
-            is_active,
-            is_ready_in_myket
-          })
-        });
-
-        const data = await res.json();
-        if (data.success) {
-          if (bootstrapStoreModal) bootstrapStoreModal.hide();
-          loadStoreProducts();
-        } else {
-          alert('خطا در ذخیره بسته: ' + (data.error || 'پاسخ ناموفق'));
-        }
-      } catch (err) {
-        alert('خطای ارتباط با سرور: ' + err.message);
-      }
-    }
-
-    async function deleteStoreProduct(id) {
-      if (!confirm('آیا از حذف این بسته از فروشگاه اطمینان دارید؟')) return;
-      const key = getAdminKey();
-
-      try {
-        const res = await fetch(`/api/admin/store/products/${id}`, {
-          method: 'DELETE',
-          headers: { 'x-admin-key': key }
-        });
-        const data = await res.json();
-        if (data.success) {
-          loadStoreProducts();
-        } else {
-          alert('خطا در حذف بسته: ' + (data.error || 'پاسخ ناموفق'));
-        }
-      } catch (err) {
-        alert('خطای ارتباط با سرور: ' + err.message);
       }
     }
 
@@ -5901,9 +4955,7 @@
       }
     }
 
-    // Auto-refresh every 12 seconds with live data
     loadDashboard();
-    setInterval(loadDashboard, 12000);
   </script>
 </body>
 </html>

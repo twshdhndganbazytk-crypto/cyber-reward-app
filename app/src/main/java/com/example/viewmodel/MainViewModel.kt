@@ -31,7 +31,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val database = AppDatabase.getInstance(application)
     val backendRepository = BackendRepository(application, database, prefs)
     val tapsellAdsManager = TapsellAdsManager(application, prefs)
-    val myketBillingManager = com.example.billing.MyketBillingManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -61,7 +60,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         observeTapsellAdState()
         startCycleCountdownTicker()
         fetchLoginNotification()
-        myketBillingManager.startConnection()
     }
 
     private fun fetchLoginNotification() {
@@ -123,11 +121,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun preloadCachedHistories(userId: String) {
         if (userId.isBlank()) return
         viewModelScope.launch {
-            val cachedPurchases = backendRepository.getCachedPurchaseHistory(userId)
             val cachedClaims = backendRepository.getCachedClaimsHistory(userId)
             _uiState.update { state ->
                 state.copy(
-                    purchaseHistory = if (state.purchaseHistory.isEmpty() && cachedPurchases.isNotEmpty()) cachedPurchases else state.purchaseHistory,
                     userClaimsHistory = if (state.userClaimsHistory.isEmpty() && cachedClaims.isNotEmpty()) cachedClaims else state.userClaimsHistory
                 )
             }
@@ -178,8 +174,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             loadLeaderboard()
         } else if (screen == AppScreen.MEMBERSHIP) {
             loadMembershipData()
-        } else if (screen == AppScreen.STORE) {
-            loadStoreData()
         } else if (screen == AppScreen.SQUARES || screen == AppScreen.HOME) {
             refreshData()
         }
@@ -394,14 +388,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         onSuccess: () -> Unit = {}
     ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSupportLoading = true, supportErrorMessage = null, supportSuccessMessage = null) }
+            _uiState.update { it.copy(isRewardsLoading = true, rewardsErrorMessage = null, claimSuccessMessage = null) }
             when (val res = backendRepository.updateRewardAppearance(title, description, imageUrl, isActive, termsText)) {
                 is Result.Success -> {
                     _uiState.update {
                         it.copy(
                             rewardAppearance = res.data,
-                            isSupportLoading = false,
-                            supportSuccessMessage = "تغییرات بنر هدیه با موفقیت در سرور و دیتابیس ذخیره شد."
+                            isRewardsLoading = false,
+                            claimSuccessMessage = "تغییرات بنر هدیه با موفقیت در سرور و دیتابیس ذخیره شد."
                         )
                     }
                     loadRewardsData()
@@ -410,8 +404,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 is Result.Error -> {
                     _uiState.update {
                         it.copy(
-                            isSupportLoading = false,
-                            supportErrorMessage = res.message
+                            isRewardsLoading = false,
+                            rewardsErrorMessage = res.message
                         )
                     }
                 }
@@ -556,46 +550,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                         tapsellAdsManager.resetState()
-                    }
-                }
-            }
-        }
-    }
-
-    fun instantUnlockSquare(squareNumber: Int) {
-        val user = _uiState.value.currentUser ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = backendRepository.instantUnlockSquare(user.id, squareNumber)) {
-                is Result.Success -> {
-                    val json = result.data
-                    val newScore = json.optInt("newScore", prefs.totalScore + 1)
-                    val remainingCredits = json.optInt("remainingCredits", 0)
-                    val updatedUser = user.copy(totalScore = newScore)
-
-                    val squares = backendRepository.getSquares(user.id)
-                    val cycle = backendRepository.ensureActiveCycle(user.id)
-                    val entitlements = backendRepository.fetchUserEntitlements(user.id)
-
-                    _uiState.update {
-                        it.copy(
-                            currentUser = updatedUser,
-                            squares = squares,
-                            dailyCycle = cycle,
-                            userEntitlements = if (entitlements is Result.Success) entitlements.data else it.userEntitlements.copy(instantUnlockCredits = remainingCredits),
-                            isLoading = false,
-                            awardedPointsModal = json.optInt("awardedPoints", 1),
-                            infoMessage = json.optString("message", "مربع با موفقیت باز شد.")
-                        )
-                    }
-                    loadLeaderboard()
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = result.message
-                        )
                     }
                 }
             }
@@ -850,7 +804,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadMembershipData() {
-        myketBillingManager.startConnection()
         val user = _uiState.value.currentUser ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isMembershipLoading = true, errorMessage = null) }
@@ -890,165 +843,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun purchasePanel(productId: String) {
-        _uiState.update {
-            it.copy(
-                isMembershipLoading = false,
-                errorMessage = "خرید ارتقای پنل فقط از طریق درگاه امن پرداخت درون‌برنامه‌ای مایکت امکان‌پذیر است."
-            )
-        }
-    }
-
-    // ====================================================================
-    // Support System Methods
-    // ====================================================================
-
-    fun loadUserTickets() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSupportLoading = true, supportErrorMessage = null) }
-            when (val result = backendRepository.getUserSupportTickets()) {
-                is Result.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            supportTickets = result.data,
-                            isSupportLoading = false
-                        )
-                    }
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isSupportLoading = false,
-                            supportErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun openTicketDetail(ticketId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSupportLoading = true, supportErrorMessage = null) }
-            when (val result = backendRepository.getTicketDetails(ticketId)) {
-                is Result.Success -> {
-                    val (ticket, messages) = result.data
-                    _uiState.update {
-                        it.copy(
-                            activeSupportTicket = ticket,
-                            activeTicketMessages = messages,
-                            isSupportLoading = false
-                        )
-                    }
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isSupportLoading = false,
-                            supportErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun closeTicketDetail() {
-        _uiState.update {
-            it.copy(
-                activeSupportTicket = null,
-                activeTicketMessages = emptyList(),
-                supportErrorMessage = null,
-                supportSuccessMessage = null
-            )
-        }
-    }
-
-    fun createSupportTicket(
-        subject: String,
-        category: String,
-        message: String,
-        onSuccess: () -> Unit
-    ) {
-        if (subject.trim().length < 3) {
-            _uiState.update { it.copy(supportErrorMessage = "عنوان درخواست باید حداقل ۳ کاراکتر باشد.") }
-            return
-        }
-        if (message.trim().length < 5) {
-            _uiState.update { it.copy(supportErrorMessage = "متن پیام باید حداقل ۵ کاراکتر باشد.") }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSendingTicketMessage = true, supportErrorMessage = null) }
-            when (val result = backendRepository.createSupportTicket(subject, category, message)) {
-                is Result.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isSendingTicketMessage = false,
-                            supportSuccessMessage = "درخواست پشتیبانی شما با شماره پیگیری ${result.data.trackingCode} ثبت شد."
-                        )
-                    }
-                    loadUserTickets()
-                    onSuccess()
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isSendingTicketMessage = false,
-                            supportErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun sendTicketMessage(ticketId: String, messageText: String) {
-        if (messageText.trim().isEmpty()) return
-        val currentTicket = _uiState.value.activeSupportTicket ?: return
-        if (currentTicket.isClosed) {
-            _uiState.update { it.copy(supportErrorMessage = "این درخواست بسته شده است و امکان ارسال پیام وجود ندارد.") }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSendingTicketMessage = true, supportErrorMessage = null) }
-            when (val result = backendRepository.sendTicketMessage(ticketId, messageText)) {
-                is Result.Success -> {
-                    val updatedMessages = _uiState.value.activeTicketMessages + result.data
-                    val updatedTicket = currentTicket.copy(
-                        status = if (currentTicket.status == "ANSWERED") "IN_PROGRESS" else currentTicket.status,
-                        lastMessage = result.data.messageText,
-                        lastSenderType = "USER",
-                        updatedAtMs = System.currentTimeMillis()
-                    )
-                    _uiState.update {
-                        it.copy(
-                            activeSupportTicket = updatedTicket,
-                            activeTicketMessages = updatedMessages,
-                            isSendingTicketMessage = false
-                        )
-                    }
-                    loadUserTickets()
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isSendingTicketMessage = false,
-                            supportErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun clearSupportMessages() {
-        _uiState.update {
-            it.copy(supportErrorMessage = null, supportSuccessMessage = null)
-        }
-    }
 
     fun toggleNotificationPreference(enabled: Boolean) {
         val user = _uiState.value.currentUser ?: return
@@ -1079,270 +873,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleTestAds(enabled: Boolean) {
         prefs.useTestAds = enabled
         _uiState.update { it.copy(isTestAdsEnabled = enabled) }
-    }
-
-    fun loadStoreData() {
-        myketBillingManager.startConnection()
-        val user = _uiState.value.currentUser ?: return
-        viewModelScope.launch {
-            val cachedHistory = backendRepository.getCachedPurchaseHistory(user.id)
-            _uiState.update {
-                it.copy(
-                    isStoreLoading = true,
-                    storeErrorMessage = null,
-                    purchaseHistory = if (it.purchaseHistory.isEmpty() && cachedHistory.isNotEmpty()) cachedHistory else it.purchaseHistory
-                )
-            }
-
-            // 1. Fetch Store Products from Backend
-            val productsResult = backendRepository.fetchStoreProducts()
-
-            // 2. Fetch User Entitlements (server-authoritative — never read from local cache)
-            val entitlementsResult = backendRepository.fetchUserEntitlements(user.id)
-
-            // 3. Sync Purchase History (server-authoritative when online; fallback to Room cache when offline)
-            val historyResult = backendRepository.fetchUserPurchaseHistory(user.id)
-            val resolvedHistory = if (historyResult is Result.Success) historyResult.data else cachedHistory
-            val isOfflineHistory = historyResult !is Result.Success && cachedHistory.isNotEmpty()
-
-            if (productsResult is Result.Success) {
-                val backendProducts = productsResult.data
-
-                // 4. Enrich with real prices from Myket SDK if available
-                val inventory = myketBillingManager.queryInventory()
-                val finalProducts = if (inventory != null) {
-                    backendProducts.map { product ->
-                        val skuDetails = inventory.getSkuDetails(product.myketSku)
-                        if (skuDetails != null) {
-                            // Extract price as Long if possible (e.g. "50,000" -> 50000)
-                            val priceStr = skuDetails.price ?: ""
-                            val cleanPrice = priceStr.filter { it.isDigit() }.toLongOrNull() ?: product.priceToman
-                            product.copy(
-                                priceToman = cleanPrice,
-                                title = (skuDetails.title ?: product.title).substringBefore("(").trim(),
-                                description = (skuDetails.description ?: "").ifBlank { product.description }
-                            )
-                        } else {
-                            product
-                        }
-                    }
-                } else {
-                    backendProducts
-                }
-
-                _uiState.update {
-                    it.copy(
-                        storeProducts = finalProducts,
-                        userEntitlements = if (entitlementsResult is Result.Success) entitlementsResult.data else it.userEntitlements,
-                        purchaseHistory = resolvedHistory,
-                        isPurchaseHistoryOffline = isOfflineHistory,
-                        isStoreLoading = false
-                    )
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        purchaseHistory = resolvedHistory,
-                        isPurchaseHistoryOffline = isOfflineHistory,
-                        isStoreLoading = false,
-                        storeErrorMessage = (productsResult as? Result.Error)?.message ?: "خطا در دریافت اطلاعات فروشگاه"
-                    )
-                }
-            }
-        }
-    }
-
-    fun restoreMyketPurchases() {
-        val user = _uiState.value.currentUser ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isStoreLoading = true, storeErrorMessage = null) }
-            val unconsumed = myketBillingManager.queryPurchases()
-            if (unconsumed.isEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        isStoreLoading = false,
-                        infoMessage = "هیچ خرید معلقی برای بازیابی یافت نشد."
-                    )
-                }
-                return@launch
-            }
-            var restoredCount = 0
-            for (purchase in unconsumed) {
-                processMyketPurchaseResult(purchase)
-                restoredCount++
-            }
-            _uiState.update {
-                it.copy(
-                    isStoreLoading = false,
-                    infoMessage = "$restoredCount خرید معلق با موفقیت بازیابی و اعمال شد."
-                )
-            }
-        }
-    }
-
-    fun startMyketPurchaseFlow(activity: Activity?, productId: String) {
-        val user = _uiState.value.currentUser ?: return
-        if (activity == null) {
-            _uiState.update { 
-                it.copy(
-                    storeErrorMessage = "خطا در دسترسی به محیط برنامه.",
-                    errorMessage = "خطا در دسترسی به محیط برنامه."
-                ) 
-            }
-            return
-        }
-
-        val product = _uiState.value.storeProducts.find { it.id == productId || it.myketSku == productId }
-        val targetSku = product?.myketSku?.ifBlank { null } ?: when (productId) {
-            "pkg_squares_50" -> "reqabat_unlock_50"
-            "pkg_squares_100" -> "reqabat_unlock_100"
-            "pkg_upgrade_silver", "silver_panel" -> "reqabat_upgrade_silver"
-            "pkg_upgrade_gold", "gold_panel", "gold_upgrade" -> "reqabat_upgrade_gold"
-            else -> productId
-        }
-
-        if (!myketBillingManager.isMyketInstalled()) {
-            val msg = "برنامه مایکت روی دستگاه شما نصب نیست. لطفاً برای انجام خرید درون‌برنامه‌ای، ابتدا اپلیکیشن مایکت را نصب فرمایید."
-            _uiState.update { 
-                it.copy(
-                    storeErrorMessage = msg,
-                    errorMessage = msg,
-                    isStoreLoading = false,
-                    isMembershipLoading = false
-                ) 
-            }
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { 
-                it.copy(
-                    isStoreLoading = true, 
-                    isMembershipLoading = true, 
-                    storeErrorMessage = null, 
-                    errorMessage = null 
-                ) 
-            }
-
-            val result = myketBillingManager.launchPurchaseFlow(
-                activity = activity,
-                sku = targetSku,
-                isReadyInMyket = product?.isReadyInMyket ?: true,
-                requestCode = com.example.billing.MyketBillingManager.REQUEST_CODE_MYKET_PURCHASE
-            )
-
-            _uiState.update { it.copy(isStoreLoading = false, isMembershipLoading = false) }
-
-            when (result) {
-                is com.example.billing.BillingResult.Success -> {
-                    val purchaseData = result.data
-                    if (purchaseData != null) {
-                        processMyketPurchaseResult(purchaseData)
-                    }
-                }
-                is com.example.billing.BillingResult.UnderPreparation -> {
-                    _uiState.update { it.copy(storeErrorMessage = result.message, errorMessage = result.message) }
-                }
-                is com.example.billing.BillingResult.MyketNotInstalled -> {
-                    _uiState.update { it.copy(storeErrorMessage = result.message, errorMessage = result.message) }
-                }
-                is com.example.billing.BillingResult.Error -> {
-                    if (result.responseCode != 1) { // 1 is user cancel
-                        _uiState.update { it.copy(storeErrorMessage = result.message, errorMessage = result.message) }
-                    } else {
-                        _uiState.update { it.copy(infoMessage = result.message) }
-                    }
-                }
-            }
-        }
-    }
-
-    fun purchasePanel(activity: Activity?, productId: String) {
-        startMyketPurchaseFlow(activity, productId)
-    }
-
-    fun purchaseStoreProduct(activity: Activity?, productId: String) {
-        startMyketPurchaseFlow(activity, productId)
-    }
-
-    fun processMyketPurchaseResult(purchaseData: com.example.billing.PurchaseData) {
-        val user = _uiState.value.currentUser ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isStoreLoading = true, isMembershipLoading = true, storeErrorMessage = null, errorMessage = null) }
-
-            val product = _uiState.value.storeProducts.find { 
-                it.id == purchaseData.productId || it.myketSku == purchaseData.productId 
-            }
-            val canonicalId = product?.id ?: when (purchaseData.productId) {
-                "reqabat_unlock_50" -> "pkg_squares_50"
-                "reqabat_unlock_100" -> "pkg_squares_100"
-                "reqabat_upgrade_silver" -> "pkg_upgrade_silver"
-                "reqabat_upgrade_gold" -> "pkg_upgrade_gold"
-                else -> purchaseData.productId
-            }
-
-            when (val result = backendRepository.verifyStorePurchase(
-                userId = user.id, 
-                productId = canonicalId, 
-                purchaseToken = purchaseData.purchaseToken, 
-                orderId = purchaseData.orderId,
-                packageName = purchaseData.packageName,
-                purchaseData = purchaseData.rawPurchaseData,
-                signature = purchaseData.signature
-            )) {
-                is Result.Success -> {
-                    // Consume purchase token if square unlock item so user can buy again next time
-                    if (canonicalId.contains("50") || canonicalId.contains("100") || canonicalId.contains("squares")) {
-                        myketBillingManager.consumePurchase(purchaseData.purchaseToken)
-                    }
-
-                    val title = product?.title ?: "محصول فروشگاه مایکت"
-                    val benefitText = when {
-                        product?.productType == "SQUARE_UNLOCK" || canonicalId.contains("squares") -> 
-                            "+${(product?.unitsGranted ?: if (canonicalId.contains("50")) 50 else 100).toString().toPersianDigits()} اعتبار بازگشایی آنی"
-                        canonicalId.contains("gold") -> "ارتقای سطح به طلایی (۶X)"
-                        canonicalId.contains("silver") -> "ارتقای سطح به نقره‌ای (۳X)"
-                        else -> "اعتبار و امتیاز عینا به حساب کاربر اضافه شد"
-                    }
-                    val price = product?.priceToman ?: 0L
-
-                    _uiState.update {
-                        it.copy(
-                            isStoreLoading = false,
-                            isMembershipLoading = false,
-                            infoMessage = "خرید درون‌برنامه‌ای مایکت با موفقیت تایید و اعمال شد.",
-                            purchaseSuccessModal = com.example.model.PurchaseSuccessModalData(
-                                productTitle = title,
-                                unitsOrMultiplierText = benefitText,
-                                priceToman = price,
-                                orderId = purchaseData.orderId
-                            )
-                        )
-                    }
-                    loadStoreData()
-                    loadMembershipData()
-                    refreshData()
-                }
-                is Result.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isStoreLoading = false,
-                            isMembershipLoading = false,
-                            storeErrorMessage = result.message,
-                            errorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun dismissPurchaseSuccessModal() {
-        _uiState.update { it.copy(purchaseSuccessModal = null) }
-    }
-
-    fun clearStoreMessages() {
-        _uiState.update { it.copy(storeErrorMessage = null) }
     }
 
     fun markFeedbackShown() {

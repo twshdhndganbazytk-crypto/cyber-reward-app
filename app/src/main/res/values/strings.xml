@@ -11,6 +11,10 @@
     <string name="nav_store">فروشگاه</string>
     <string name="nav_profile">پروفایل</string>
     <string name="nav_support">پشتیبانی</string>
+    <string name="support_email">y08480561@gmail.com</string>
+    <string name="support_email_title">پشتیبانی ایمیلی</string>
+    <string name="support_send_email">ارسال ایمیل به پشتیبانی</string>
+    <string name="support_copy_email">کپی آدرس ایمیل</string>
 
     <!-- Auth -->
     <string name="register_title">ورود و عضویت در باشگاه رقابت</string>

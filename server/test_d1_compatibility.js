@@ -333,25 +333,6 @@ async function runTests() {
     // ------------------------------------------------------------------
     // 5. Boolean (0/1 -> JS boolean) & JSON (TEXT -> array/object) Normalization
     // ------------------------------------------------------------------
-    const spRes = await httpRequest(port, 'GET', '/api/store/products');
-    assert.strictEqual(spRes.status, 200);
-    assert.strictEqual(typeof spRes.body.products[0].isActive, 'boolean');
-    assert.strictEqual(spRes.body.products[0].isActive, true);
-    assert.strictEqual(typeof spRes.body.products[1].isReadyInMyket, 'boolean');
-    assert.strictEqual(spRes.body.products[1].isReadyInMyket, false);
-
-    const spAdminRes = await httpRequest(port, 'GET', '/api/admin/store/products', null, { 'x-admin-key': ADMIN_KEY });
-    assert.strictEqual(spAdminRes.status, 200);
-    assert.strictEqual(typeof spAdminRes.body.products[0].is_active, 'boolean');
-    assert.strictEqual(spAdminRes.body.products[0].is_active, true);
-    assert.strictEqual(typeof spAdminRes.body.products[1].is_ready_in_myket, 'boolean');
-    assert.strictEqual(spAdminRes.body.products[1].is_ready_in_myket, false);
-
-    const entRes = await httpRequest(port, 'GET', '/api/store/user-entitlements', null, { 'x-user-id': u1.id });
-    assert.strictEqual(entRes.status, 200);
-    assert.strictEqual(typeof entRes.body.entitlements.isVip, 'boolean');
-    assert.strictEqual(entRes.body.entitlements.isVip, false);
-
     const lnRes = await httpRequest(port, 'GET', '/api/app/login-notification');
     assert.strictEqual(lnRes.status, 200);
     assert.strictEqual(lnRes.body.settings.is_visible, true);
@@ -490,61 +471,18 @@ async function runTests() {
     pass('Ad banners ISO schedule windows, D1 placement_stats impression/click & batch reorder verified');
 
     // ------------------------------------------------------------------
-    // 9. Store Purchase Verification + Instant Unlock + Ad Complete + Concurrency
+    // 9. Panels Read + Ad Complete + Duplicate Guard
     // ------------------------------------------------------------------
-    // Buy SILVER -> Buy 50 credits -> Check replay -> Buy GOLD -> Buy SILVER (keeps GOLD)
-    const buySilver = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
-      userId: u1.id,
-      productId: 'pkg_upgrade_silver',
-      purchaseToken: 'tok_silver_1',
-      orderId: 'ord_s1'
-    }, { 'x-auth-token': u1.token, 'x-user-id': u1.id });
-    assert.strictEqual(buySilver.status, 200);
-    assert.strictEqual(buySilver.body.entitlements.isVip, false);
-    const panelSilver = await httpRequest(port, 'GET', `/api/panels/me?userId=${u1.id}`);
-    assert.strictEqual(panelSilver.status, 200);
-    assert.strictEqual(panelSilver.body.membership.accountTier, 'SILVER');
-    assert.strictEqual(panelSilver.body.membership.multiplier, 3);
+    const panelsRes = await httpRequest(port, 'GET', '/api/panels');
+    assert.strictEqual(panelsRes.status, 200);
+    assert(Array.isArray(panelsRes.body.panels));
 
-    const buyReplay = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
-      userId: u1.id,
-      productId: 'pkg_upgrade_silver',
-      purchaseToken: 'tok_silver_1',
-      orderId: 'ord_s1_dup'
-    }, { 'x-auth-token': u1.token, 'x-user-id': u1.id });
-    assert.strictEqual(buyReplay.status, 409);
+    const panelMe = await httpRequest(port, 'GET', `/api/panels/me?userId=${u1.id}`);
+    assert.strictEqual(panelMe.status, 200);
+    assert.strictEqual(panelMe.body.membership.multiplier, 1);
 
-    const buyCredits = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
-      userId: u1.id,
-      productId: 'pkg_squares_50',
-      purchaseToken: 'tok_c50_1',
-      orderId: 'ord_c1'
-    }, { 'x-auth-token': u1.token, 'x-user-id': u1.id });
-    assert.strictEqual(buyCredits.status, 200);
-    assert.strictEqual(buyCredits.body.entitlements.instantUnlockCredits, 50);
-
-    const buyGold = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
-      userId: u1.id,
-      productId: 'pkg_upgrade_gold',
-      purchaseToken: 'tok_gold_1',
-      orderId: 'ord_g1'
-    }, { 'x-auth-token': u1.token, 'x-user-id': u1.id });
-    assert.strictEqual(buyGold.status, 200);
-    assert.strictEqual(buyGold.body.entitlements.isVip, true);
-    const panelGold = await httpRequest(port, 'GET', `/api/panels/me?userId=${u1.id}`);
-    assert.strictEqual(panelGold.status, 200);
-    assert.strictEqual(panelGold.body.membership.accountTier, 'GOLD');
-    assert.strictEqual(panelGold.body.membership.multiplier, 6);
-
-    // Purchasing SILVER while already GOLD must keep GOLD (no downgrade)
-    const buySilverAfterGold = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
-      userId: u1.id,
-      productId: 'pkg_upgrade_silver',
-      purchaseToken: 'tok_silver_after_gold',
-      orderId: 'ord_s_after_g'
-    }, { 'x-auth-token': u1.token, 'x-user-id': u1.id });
-    assert.strictEqual(buySilverAfterGold.status, 200);
-    assert.strictEqual(buySilverAfterGold.body.entitlements.isVip, true);
+    // Upgrade u1 in DB to verify 6X multiplier on ad completion and set score to 12 for subsequent claim math
+    await d1Pool.query(`UPDATE public.users SET is_vip = 1, account_tier = 'GOLD', panel_type = 'gold', multiplier = 6 WHERE id = $1`, [u1.id]);
 
     // Complete Ad square #1 (u1 is GOLD -> +6 points)
     const adRes = await httpRequest(port, 'POST', '/api/ads/complete', {
@@ -567,33 +505,23 @@ async function runTests() {
     });
     assert.strictEqual(adDup.status, 409);
 
-    // Instant unlock square #2 (+6 points, 49 credits left)
-    const unlockRes = await httpRequest(port, 'POST', '/api/squares/instant-unlock', {
+    // Complete Ad square #2 (u1 is GOLD -> +6 points -> total 12)
+    const adRes2 = await httpRequest(port, 'POST', '/api/ads/complete', {
       userId: u1.id,
       squareNumber: 2,
-      cycleId: u1Res.body.cycle.cycleId
+      cycleId: u1Res.body.cycle.cycleId,
+      adDurationSeconds: 18,
+      rewardNonce: 'nonce_sq2'
     });
-    assert.strictEqual(unlockRes.status, 200);
-    assert.strictEqual(unlockRes.body.awardedPoints, 6);
-    assert.strictEqual(unlockRes.body.newScore, 12);
-    assert.strictEqual(unlockRes.body.remainingCredits, 49);
+    assert.strictEqual(adRes2.status, 200);
+    assert.strictEqual(adRes2.body.newTotalScore, 12);
 
-    // Test concurrency on instant-unlock with 1 remaining credit on u2:
-    await d1Pool.query(
-      `INSERT INTO public.user_entitlements (user_id, instant_unlock_credits, is_vip, account_tier, multiplier, total_purchased_toman)
-       VALUES ($1, 1, 0, 'NORMAL', 1, 0)`,
-      [u2.id]
-    );
-    await d1Pool.query(`UPDATE public.users SET instant_unlock_credits = 1 WHERE id = $1`, [u2.id]);
-    const [raceU2A, raceU2B] = await Promise.all([
-      httpRequest(port, 'POST', '/api/squares/instant-unlock', { userId: u2.id, squareNumber: 10, cycleId: u2Res.body.cycle.cycleId }),
-      httpRequest(port, 'POST', '/api/squares/instant-unlock', { userId: u2.id, squareNumber: 11, cycleId: u2Res.body.cycle.cycleId })
-    ]);
-    const unlockSuccesses = [raceU2A, raceU2B].filter((r) => r.status === 200);
-    assert.strictEqual(unlockSuccesses.length, 1, 'Only 1 concurrent instant-unlock may consume the single credit');
-    const u2Score = await d1Pool.query(`SELECT total_score FROM public.user_scores WHERE user_id = $1`, [u2.id]);
-    assert.strictEqual(Number(u2Score.rows[0].total_score), 1, 'Rolled-back concurrent unlock must not award score');
-    pass('Store IAB purchase, tier upgrades, ad complete, and concurrent instant-unlock credit guard pass');
+    // Removed store/support endpoints must return 404
+    const removedStore = await httpRequest(port, 'GET', '/api/store/products');
+    assert.strictEqual(removedStore.status, 404);
+    const removedSupport = await httpRequest(port, 'GET', '/api/support/tickets');
+    assert.strictEqual(removedSupport.status, 404);
+    pass('Panels read, GOLD ad complete, duplicate guard & removed store/support routes verified');
 
     // ------------------------------------------------------------------
     // 10. Feedback Concurrency + Reward Claim Atomic Batch & Double-Refund Prevention
@@ -643,25 +571,8 @@ async function runTests() {
     pass('Atomic D1 batch prevents concurrent feedback double-award & double reward refund');
 
     // ------------------------------------------------------------------
-    // 11. Support Tickets + Admin Search (ILIKE -> LIKE) + Competition Rollover
+    // 11. Competition Rollover on D1
     // ------------------------------------------------------------------
-    const tickCreate = await httpRequest(port, 'POST', '/api/support/tickets', {
-      subject: 'مشکل امتیاز ویژه',
-      category: 'SCORES',
-      message: 'امتیاز من ثبت نشد'
-    }, { 'x-auth-token': u1.token, 'x-user-id': u1.id });
-    assert.strictEqual(tickCreate.status, 201);
-    const ticketId = tickCreate.body.ticket.id;
-
-    const tickReply = await httpRequest(port, 'POST', `/api/admin/support/tickets/${ticketId}/messages`, {
-      message: 'بررسی و اصلاح شد'
-    }, { 'x-admin-key': ADMIN_KEY });
-    assert.strictEqual(tickReply.status, 201);
-
-    const tickSearch = await httpRequest(port, 'GET', `/api/admin/support/tickets?search=${encodeURIComponent(u1.phoneNumber)}`, null, { 'x-admin-key': ADMIN_KEY });
-    assert.strictEqual(tickSearch.status, 200);
-    assert.strictEqual(tickSearch.body.tickets.length, 1);
-
     const rollover = await httpRequest(port, 'POST', '/api/admin/competition/start-new', {
       newTitle: 'مسابقه شماره ۲ D1',
       announcementTitle: 'شروع دوره دوم',
@@ -676,7 +587,7 @@ async function runTests() {
     const archivesRes = await d1Pool.query(`SELECT * FROM public.competition_archives WHERE user_id = $1`, [u1.id]);
     assert.strictEqual(archivesRes.rows.length, 1);
     assert.strictEqual(Number(archivesRes.rows[0].final_score), 14);
-    pass('Support tickets (including ILIKE->LIKE) & atomic competition rollover pass on D1');
+    pass('Atomic competition rollover passes on D1');
 
     // ------------------------------------------------------------------
     // 12. POST /api/user/settings/notifications & Worker Upload Guard
@@ -712,23 +623,6 @@ async function runTests() {
     assert.strictEqual(nValidFalse.body.enabled, false);
     pass('POST /api/user/settings/notifications auth, ownership, and boolean validation verified');
 
-    // Verify /api/purchases/verify works atomically on D1 and rejects duplicate token with 409
-    const legPur = await httpRequest(port, 'POST', '/api/purchases/verify', {
-      userId: u2.id,
-      productId: 'pkg_upgrade_silver',
-      purchaseToken: 'leg_tok_1',
-      orderId: 'leg_ord_1'
-    });
-    assert.strictEqual(legPur.status, 200);
-    assert.strictEqual(legPur.body.membership.accountTier, 'SILVER');
-    const legPurDup = await httpRequest(port, 'POST', '/api/purchases/verify', {
-      userId: u2.id,
-      productId: 'pkg_upgrade_silver',
-      purchaseToken: 'leg_tok_1',
-      orderId: 'leg_ord_2'
-    });
-    assert.strictEqual(legPurDup.status, 409);
-
     // Verify Worker runtime upload guard returns 501 instead of touching fs
     const prevWorkerEnv = process.env.WORKER_RUNTIME;
     process.env.WORKER_RUNTIME = 'cloudflare-workers';
@@ -758,7 +652,7 @@ async function runTests() {
     assert.strictEqual(uploadWorkerRes.body.storageUnavailable, true);
     assert.strictEqual(rewardUploadWorkerRes.status, 501);
     assert.strictEqual(rewardUploadWorkerRes.body.storageUnavailable, true);
-    pass('Legacy /api/purchases/verify & Worker runtime upload guards (501 JSON) verified');
+    pass('Worker runtime upload guards (501 JSON) verified');
 
     // ------------------------------------------------------------------
     // 13. PostgreSQL Parity Check (!isD1 Mock Pool emits PG SQL)

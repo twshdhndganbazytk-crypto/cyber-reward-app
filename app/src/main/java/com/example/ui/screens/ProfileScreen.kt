@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -83,7 +82,6 @@ fun ProfileScreen(
     onPromoBannerVisible: (String) -> Unit = {},
     onPromoBannerClick: (PromoAdBanner) -> Unit = {},
     onLogout: () -> Unit,
-    onNavigateToStore: () -> Unit,
     onNavigateToSupport: () -> Unit = {},
     onNavigateToMembership: () -> Unit = {},
     onBack: (() -> Unit)? = null,
@@ -234,20 +232,13 @@ fun ProfileScreen(
                     contentPadding = PaddingValues(vertical = 4.dp)
                 ) {
                     ProfileMenuRow(
-                        title = "فروشگاه و ارتقای حساب",
-                        icon = Icons.Outlined.Storefront,
-                        onClick = onNavigateToStore,
-                        modifier = Modifier.testTag("btn_goto_store")
-                    )
-                    LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    ProfileMenuRow(
                         title = "سطوح عضویت و ضریب امتیاز",
                         icon = Icons.Outlined.WorkspacePremium,
                         onClick = onNavigateToMembership
                     )
                     LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     ProfileMenuRow(
-                        title = "مرکز پشتیبانی و پیام‌ها",
+                        title = "پشتیبانی (ایمیل)",
                         icon = Icons.Outlined.SupportAgent,
                         onClick = onNavigateToSupport,
                         modifier = Modifier.testTag("btn_profile_support")

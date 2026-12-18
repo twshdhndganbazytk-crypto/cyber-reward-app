@@ -429,61 +429,21 @@ async function runTests() {
   const user2Id = user2Login.data.user.id;
   const user2Token = user2Login.data.user.token;
 
-  console.log('6. Testing Myket RSA Purchase Verify, GET /api/store/purchases & Instant Unlock Atomic Transaction...');
-  const { purchaseData: purchasePayload50, signature: validSig50 } = signMyketPayload({
-    orderId: 'ORD_PG_50',
-    productId: 'pkg_squares_50',
-    purchaseToken: 'tok_pg_50_1',
-    purchaseState: 0
-  });
-  const goodPurchaseRes = await req('/api/store/verify-purchase', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${userToken}` },
-    body: {
-      productId: 'pkg_squares_50',
-      purchaseToken: 'tok_pg_50_1',
-      purchaseData: purchasePayload50,
-      signature: validSig50
-    }
-  });
-  assert.equal(goodPurchaseRes.status, 200);
-  assert.equal(goodPurchaseRes.data.entitlements.instantUnlockCredits, 50);
-  assert.ok(goodPurchaseRes.data.purchase);
-  assert.equal(goodPurchaseRes.data.purchase.productId, 'pkg_squares_50');
-  assert.equal(goodPurchaseRes.data.purchase.amountToman, 55000);
-  assert.equal(goodPurchaseRes.data.purchase.status, 'SUCCESS');
+  console.log('6. Testing Panels Endpoints & Removed Store Routes Return 404...');
+  const panelsRes = await req('/api/panels');
+  assert.equal(panelsRes.status, 200);
+  assert.ok(Array.isArray(panelsRes.data.panels));
 
-  const unauthHistory = await req('/api/store/purchases');
-  assert.equal(unauthHistory.status, 401);
-
-  const historyRes = await req('/api/store/purchases', {
+  const panelMe = await req(`/api/panels/me?userId=${userId}`, {
     headers: { 'Authorization': `Bearer ${userToken}` }
   });
-  assert.equal(historyRes.status, 200);
-  assert.equal(historyRes.data.success, true);
-  assert.equal(historyRes.data.purchases.length, 1);
-  assert.equal(historyRes.data.purchases[0].productTitle, 'بازگشایی ۵۰ مربع');
-  assert.equal(historyRes.data.purchases[0].productType, 'SQUARE_UNLOCK');
-  assert.equal(historyRes.data.purchases[0].amountToman, 55000);
-  assert.equal(historyRes.data.purchases[0].orderId, 'ORD_PG_50');
+  assert.equal(panelMe.status, 200);
+  assert.equal(panelMe.data.membership.multiplier, 1);
 
-  const instantRes = await req('/api/squares/instant-unlock', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${userToken}` },
-    body: { squareNumber: 10 }
-  });
-  assert.equal(instantRes.status, 200);
-  assert.equal(instantRes.data.remainingCredits, 49);
-  assert.equal(instantRes.data.newScore, 4);
-
-  // Insufficient credits must return 403
-  const noCreditUnlock = await req('/api/squares/instant-unlock', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${user2Token}` },
-    body: { squareNumber: 1 }
-  });
-  assert.equal(noCreditUnlock.status, 403);
-  assert.equal(noCreditUnlock.data.noCredits, true);
+  assert.equal((await req('/api/store/products')).status, 404);
+  assert.equal((await req('/api/store/purchases', { headers: { 'Authorization': `Bearer ${userToken}` } })).status, 404);
+  assert.equal((await req('/api/store/verify-purchase', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: {} })).status, 404);
+  assert.equal((await req('/api/squares/instant-unlock', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: { squareNumber: 10 } })).status, 404);
 
   console.log('7. Testing Rewards CRUD, Atomic Claim, Double-Refund Prevention...');
   const createRewRes = await req('/api/rewards/admin/rewards', {
@@ -527,16 +487,15 @@ async function runTests() {
   const entAfterReject = await req('/api/competition/current', {
     headers: { 'Authorization': `Bearer ${userToken}` }
   });
-  assert.equal(entAfterReject.data.userScore, 4);
+  assert.equal(entAfterReject.data.userScore, 3);
 
-  console.log('8. Testing Support Tickets, JSONB Ad Banners & Analytics...');
-  const ticketRes = await req('/api/support/tickets', {
+  console.log('8. Testing Removed Support Routes (404), JSONB Ad Banners & Analytics...');
+  const removedTicketRes = await req('/api/support/tickets', {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${userToken}` },
     body: { subject: 'پیگیری جایزه', category: 'PRIZES', message: 'چه زمانی کد ارسال می‌شود؟' }
   });
-  assert.equal(ticketRes.status, 201);
-  assert.equal(ticketRes.data.ticket.status, 'NEW');
+  assert.equal(removedTicketRes.status, 404);
 
   const bannerRes = await req('/api/admin/ad-banners', {
     method: 'POST',
@@ -601,7 +560,7 @@ async function runTests() {
     body: { confirmationPhrase: 'شروع مسابقه جدید', newTitle: 'مسابقه دوم نئون' }
   });
   assert.equal(startNewRes.status, 200);
-  assert.equal(startNewRes.data.archivedCompetition.totalScoreArchived, 4);
+  assert.equal(startNewRes.data.archivedCompetition.totalScoreArchived, 3);
   assert.equal(startNewRes.data.newCompetition.competitionNumber, 2);
 
   const compAfterReset = await req('/api/competition/current', {

@@ -286,7 +286,7 @@ fun AppBottomNavigation(
                         endItems.forEach { tab ->
                             val isSelected = currentScreen == tab.screen ||
                                 (tab.screen == AppScreen.PROFILE &&
-                                    (currentScreen == AppScreen.STORE || currentScreen == AppScreen.MEMBERSHIP || currentScreen == AppScreen.SUPPORT))
+                                    (currentScreen == AppScreen.MEMBERSHIP || currentScreen == AppScreen.SUPPORT))
                             BottomNavItem(
                                 selected = isSelected,
                                 icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon,

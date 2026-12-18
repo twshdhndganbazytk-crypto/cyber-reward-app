@@ -387,26 +387,8 @@ class OfflineHistoryAndSyncTest {
     }
 
     @Test
-    fun `viewModel preserves cached store purchases and reward claims when server returns 503`() = runTest {
+    fun `viewModel preserves cached reward claims when server returns 503`() = runTest {
         val singletonDb = AppDatabase.getInstance(context)
-        singletonDb.purchaseHistoryDao().replaceForUser(
-            "user_offline_1",
-            listOf(
-                PurchaseHistoryEntity.fromDomain(
-                    PurchaseHistoryRecord(
-                        purchaseId = "PUR_VM_1",
-                        userId = "user_offline_1",
-                        productId = "pkg_squares_50",
-                        productTitle = "بسته ۵۰ مربع فوری",
-                        productType = "SQUARE_UNLOCK",
-                        amountToman = 49000,
-                        unitsGranted = 50,
-                        orderId = "MYK-VM1",
-                        status = "SUCCESS"
-                    )
-                )
-            )
-        )
         singletonDb.rewardClaimHistoryDao().replaceForUser(
             "user_offline_1",
             listOf(
@@ -433,16 +415,6 @@ class OfflineHistoryAndSyncTest {
             kotlinx.coroutines.delay(50)
             ShadowLooper.idleMainLooper()
         }
-
-        vm.loadStoreData()
-        val storeDeadline = System.currentTimeMillis() + 5000
-        while ((!vm.uiState.value.isPurchaseHistoryOffline || vm.uiState.value.isStoreLoading) && System.currentTimeMillis() < storeDeadline) {
-            kotlinx.coroutines.delay(50)
-            ShadowLooper.idleMainLooper()
-        }
-        assertEquals(1, vm.uiState.value.purchaseHistory.size)
-        assertEquals("PUR_VM_1", vm.uiState.value.purchaseHistory[0].purchaseId)
-        assertTrue(vm.uiState.value.isPurchaseHistoryOffline)
 
         vm.loadRewardsData()
         val rewDeadline = System.currentTimeMillis() + 5000

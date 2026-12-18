@@ -54,7 +54,6 @@ import com.example.ui.components.AppBottomNavigation
 import com.example.ui.components.ExperienceFeedbackDialog
 import com.example.ui.components.InAppBannerBrowserDialog
 import com.example.ui.components.LuxuryScreenCanvas
-import com.example.ui.components.PurchaseSuccessModal
 import com.example.ui.components.RewardCelebrationModal
 import com.example.ui.components.isNetworkAvailable
 import com.example.ui.screens.*
@@ -251,7 +250,6 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 },
                                                 onLogout = { viewModel.logout() },
-                                                onNavigateToStore = { viewModel.navigateTo(AppScreen.STORE) },
                                                 onNavigateToSupport = { viewModel.navigateTo(AppScreen.SUPPORT) },
                                                 onNavigateToMembership = { viewModel.navigateTo(AppScreen.MEMBERSHIP) },
                                                 onBack = { viewModel.navigateTo(AppScreen.HOME) },
@@ -270,45 +268,12 @@ class MainActivity : ComponentActivity() {
                                             errorMessage = uiState.errorMessage,
                                             infoMessage = uiState.infoMessage,
                                             onRefresh = { viewModel.loadMembershipData() },
-                                            onPurchase = { productId -> viewModel.startMyketPurchaseFlow(this@MainActivity, productId) },
                                             onDismissMessage = { viewModel.clearMessages() },
                                             onBack = { viewModel.navigateTo(AppScreen.HOME) }
                                         )
                                     }
-                                    AppScreen.STORE -> {
-                                        StoreScreen(
-                                            products = uiState.storeProducts,
-                                            entitlements = uiState.userEntitlements,
-                                            isLoading = uiState.isStoreLoading,
-                                            errorMessage = uiState.storeErrorMessage,
-                                            onPurchase = { productId -> viewModel.startMyketPurchaseFlow(this@MainActivity, productId) },
-                                            onRefresh = { viewModel.loadStoreData() },
-                                            onDismissError = { viewModel.clearStoreMessages() },
-                                            onRestorePurchases = { viewModel.restoreMyketPurchases() },
-                                            onBack = { viewModel.navigateTo(AppScreen.HOME) },
-                                            purchaseHistory = uiState.purchaseHistory,
-                                            isPurchaseHistoryOffline = uiState.isPurchaseHistoryOffline
-                                        )
-                                    }
                                     AppScreen.SUPPORT -> {
                                         SupportScreen(
-                                            tickets = uiState.supportTickets,
-                                            activeTicket = uiState.activeSupportTicket,
-                                            messages = uiState.activeTicketMessages,
-                                            isLoading = uiState.isSupportLoading,
-                                            isSending = uiState.isSendingTicketMessage,
-                                            errorMessage = uiState.supportErrorMessage,
-                                            successMessage = uiState.supportSuccessMessage,
-                                            onRefresh = { viewModel.loadUserTickets() },
-                                            onOpenTicket = { ticketId -> viewModel.openTicketDetail(ticketId) },
-                                            onCloseTicketDetail = { viewModel.closeTicketDetail() },
-                                            onCreateTicket = { subject, category, message ->
-                                                viewModel.createSupportTicket(subject, category, message) {}
-                                            },
-                                            onSendMessage = { ticketId, text ->
-                                                viewModel.sendTicketMessage(ticketId, text)
-                                            },
-                                            onClearMessages = { viewModel.clearSupportMessages() },
                                             onBackToHome = { viewModel.navigateTo(AppScreen.PROFILE) }
                                         )
                                     }
@@ -377,14 +342,6 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            // High-Trust Purchase Success Dialog
-                            uiState.purchaseSuccessModal?.let { modalData ->
-                                PurchaseSuccessModal(
-                                    data = modalData,
-                                    onDismiss = { viewModel.dismissPurchaseSuccessModal() }
-                                )
-                            }
-
                             // In-App Secure Browser Modal for Promo Banners
                             inAppBrowserUrl?.let { targetUrl ->
                                 InAppBannerBrowserDialog(
@@ -421,17 +378,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         try {
             val viewModel: MainViewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
-            viewModel.myketBillingManager.startConnection()
             viewModel.refreshAdBanners(force = false)
-        } catch (_: Exception) {
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        try {
-            val viewModel: MainViewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
-            viewModel.myketBillingManager.endConnection()
         } catch (_: Exception) {
         }
     }
