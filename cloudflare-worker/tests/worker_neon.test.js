@@ -568,6 +568,64 @@ async function runTests() {
   });
   assert.equal(compAfterReset.data.userScore, 0);
 
+  console.log('10. Testing POST /api/ads/complete-batch (auth, validation, dedup, atomic score increment, idempotency)...');
+  const batchUnauth = await req('/api/ads/complete-batch', {
+    method: 'POST',
+    body: { items: [{ squareNumber: 1, adDurationSeconds: 10, rewardNonce: 'unauth_1' }] }
+  });
+  assert.equal(batchUnauth.status, 401);
+
+  const batchBadDur = await req('/api/ads/complete-batch', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${userToken}` },
+    body: { items: [{ squareNumber: 1, adDurationSeconds: 2, rewardNonce: 'short_1' }] }
+  });
+  assert.equal(batchBadDur.status, 400);
+
+  const batchOk = await req('/api/ads/complete-batch', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${userToken}` },
+    body: {
+      items: [
+        { squareNumber: 1, adDurationSeconds: 12, rewardNonce: 'wb_n1' },
+        { squareNumber: 2, adDurationSeconds: 15, rewardNonce: 'wb_n2' },
+        { squareNumber: 2, adDurationSeconds: 15, rewardNonce: 'wb_n2_dup' },
+        { squareNumber: 3, adDurationSeconds: 11, rewardNonce: 'wb_n3' },
+        { squareNumber: 4, adDurationSeconds: 1, rewardNonce: 'wb_n4_short' },
+        { squareNumber: 5, adDurationSeconds: 20, rewardNonce: 'wb_n5' },
+        { squareNumber: 6, adDurationSeconds: 18, rewardNonce: 'wb_n6' }
+      ]
+    }
+  });
+  assert.equal(batchOk.status, 200);
+  assert.deepEqual(batchOk.data.acceptedSquares, [1, 2, 3, 5, 6]);
+  assert.equal(batchOk.data.acceptedCount, 5);
+  assert.equal(batchOk.data.awardedPoints, 5);
+  assert.equal(batchOk.data.newTotalScore, 5);
+
+  const batchRetry = await req('/api/ads/complete-batch', {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${userToken}` },
+    body: {
+      items: [
+        { squareNumber: 1, adDurationSeconds: 12, rewardNonce: 'wb_n1' },
+        { squareNumber: 2, adDurationSeconds: 15, rewardNonce: 'wb_n2_retry' },
+        { squareNumber: 7, adDurationSeconds: 14, rewardNonce: 'wb_n7' }
+      ]
+    }
+  });
+  assert.equal(batchRetry.status, 200);
+  assert.deepEqual(batchRetry.data.acceptedSquares, [7]);
+  assert.deepEqual(batchRetry.data.skippedSquares, [1, 2]);
+  assert.equal(batchRetry.data.acceptedCount, 1);
+  assert.equal(batchRetry.data.awardedPoints, 1);
+  assert.equal(batchRetry.data.newTotalScore, 6);
+
+  const compAfterBatch = await req('/api/competition/current', {
+    headers: { 'Authorization': `Bearer ${userToken}` }
+  });
+  assert.equal(compAfterBatch.data.userScore, 6);
+
   if (pgPool) await pgPool.end();
   console.log(
     isLivePg

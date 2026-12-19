@@ -1930,6 +1930,217 @@ app.post('/api/ads/complete', ensureDatabaseReady, async (req, res) => {
   }
 });
 
+// 4b. BATCH ATOMIC Ad Completion (reduces server calls & DB connections drastically)
+app.post('/api/ads/complete-batch', ensureDatabaseReady, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const userId = req.headers['x-user-id'] || req.body?.userId;
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : null;
+
+    if (!userId || !rawItems || rawItems.length === 0) {
+      return res.status(400).json({ error: "فهرست مربع‌ها یا شناسه کاربر نامعتبر است." });
+    }
+    if (rawItems.length > 100) {
+      return res.status(400).json({ error: "حداکثر ۱۰۰ مربع در هر ارسال مجاز است." });
+    }
+
+    const cycle = await getOrCreateActiveCycle(userId);
+    const now = Date.now();
+    if (now >= cycle.endTime) {
+      return res.status(400).json({ error: "دوره ۲۴ ساعته منقضی شده است. جدول به‌روزرسانی شد." });
+    }
+
+    // Deduplicate and validate batch items locally before touching DB
+    const seenSquares = new Set();
+    const seenNonces = new Set();
+    const validItems = [];
+    for (const raw of rawItems) {
+      const sq = Number(raw?.squareNumber);
+      const dur = Number(raw?.adDurationSeconds || 0);
+      const nonce = raw?.rewardNonce ? String(raw.rewardNonce).trim() : null;
+      if (!Number.isInteger(sq) || sq < 1 || sq > 100 || dur < 5) continue;
+      if (seenSquares.has(sq)) continue;
+      if (nonce && seenNonces.has(nonce)) continue;
+      seenSquares.add(sq);
+      if (nonce) seenNonces.add(nonce);
+      validItems.push({ squareNumber: sq, adDurationSeconds: dur, rewardNonce: nonce });
+    }
+
+    if (validItems.length === 0) {
+      return res.status(400).json({ error: "هیچ مربع معتبر با مشاهده کامل تبلیغ ارسال نشده است." });
+    }
+
+    // Single lookup for existing completed squares in this cycle
+    const existingSqRes = await client.query(
+      `SELECT square_number FROM public.square_states WHERE user_id = $1 AND cycle_id = $2`,
+      [userId, cycle.cycleId]
+    );
+    const completedSet = new Set(existingSqRes.rows.map((r) => Number(r.square_number)));
+
+    // Single lookup for existing nonces (when present)
+    const candidateNonces = validItems.map((it) => it.rewardNonce).filter(Boolean);
+    const usedNoncesSet = new Set();
+    if (candidateNonces.length > 0) {
+      if (client.isD1) {
+        for (let i = 0; i < candidateNonces.length; i += 80) {
+          const chunk = candidateNonces.slice(i, i + 80);
+          const placeholders = chunk.map((_, idx) => `$${idx + 1}`).join(', ');
+          const nonceRes = await client.query(
+            `SELECT token FROM public.ad_sessions WHERE token IN (${placeholders})`,
+            chunk
+          );
+          for (const row of nonceRes.rows) {
+            if (row.token) usedNoncesSet.add(String(row.token));
+          }
+        }
+      } else {
+        const nonceRes = await client.query(
+          `SELECT token FROM public.ad_sessions WHERE token = ANY($1::text[])`,
+          [candidateNonces]
+        );
+        for (const row of nonceRes.rows) {
+          if (row.token) usedNoncesSet.add(String(row.token));
+        }
+      }
+    }
+
+    const acceptedItems = [];
+    const skippedSquares = [];
+    for (const item of validItems) {
+      if (completedSet.has(item.squareNumber) || (item.rewardNonce && usedNoncesSet.has(item.rewardNonce))) {
+        skippedSquares.push(item.squareNumber);
+      } else {
+        acceptedItems.push(item);
+      }
+    }
+
+    // If all squares were already synced earlier, return current score cleanly (idempotent)
+    if (acceptedItems.length === 0) {
+      const scoreRes = await client.query(
+        `SELECT total_score FROM public.user_scores WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      );
+      const currentScore = scoreRes.rows.length > 0 ? Number(scoreRes.rows[0].total_score) : 0;
+      return res.json({
+        success: true,
+        acceptedSquares: [],
+        skippedSquares,
+        acceptedCount: 0,
+        awardedPoints: 0,
+        newTotalScore: currentScore,
+        message: "همه مربع‌های ارسالی قبلاً ثبت شده‌اند."
+      });
+    }
+
+    const { multiplier: verifiedMultiplier } = await getUserActiveTierAndMultiplier(client, userId);
+    const totalAwarded = acceptedItems.length * verifiedMultiplier;
+    const compRes = await client.query(`SELECT id FROM public.competitions WHERE status = 'ACTIVE' LIMIT 1`);
+    const activeCompId = compRes.rows.length > 0 ? compRes.rows[0].id : 'COMP_1';
+
+    if (client.isD1 && typeof client.batch === 'function') {
+      const batchQueries = [];
+      for (const item of acceptedItems) {
+        const squareKey = `${userId}:${cycle.cycleId}:${item.squareNumber}`;
+        const sessionId = "ADS_" + crypto.randomBytes(6).toString('hex');
+        batchQueries.push({
+          text: `INSERT INTO public.square_states (state_key, user_id, cycle_id, square_number, status, completed_at, created_at)
+                 VALUES ($1, $2, $3, $4, 'COMPLETED', $5, NOW())`,
+          params: [squareKey, userId, cycle.cycleId, item.squareNumber, now]
+        });
+        batchQueries.push({
+          text: `INSERT INTO public.ad_sessions (session_id, user_id, square_number, cycle_id, timestamp, ad_duration_seconds, status, token, competition_id, created_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, 'COMPLETED', $7, $8, NOW())`,
+          params: [sessionId, userId, item.squareNumber, cycle.cycleId, now, item.adDurationSeconds, item.rewardNonce || null, activeCompId]
+        });
+      }
+      const scoreIdx = batchQueries.length;
+      batchQueries.push({
+        text: `INSERT INTO public.user_scores (user_id, total_score, updated_at)
+               VALUES ($1, $2, NOW())
+               ON CONFLICT (user_id)
+               DO UPDATE SET total_score = public.user_scores.total_score + $2, updated_at = NOW()
+               RETURNING total_score`,
+        params: [userId, totalAwarded]
+      });
+      if (schemaInfo.userHasTotalScore) {
+        batchQueries.push({
+          text: `UPDATE public.users
+                 SET total_score = COALESCE((SELECT total_score FROM public.user_scores WHERE user_id = $1), total_score),
+                     updated_at = NOW()
+                 WHERE id = $1`,
+          params: [userId]
+        });
+      }
+      const batchRes = await client.batch(batchQueries);
+      const newScore = batchRes[scoreIdx]?.rows?.[0]
+        ? Number(batchRes[scoreIdx].rows[0].total_score)
+        : totalAwarded;
+
+      return res.json({
+        success: true,
+        acceptedSquares: acceptedItems.map((i) => i.squareNumber),
+        skippedSquares,
+        acceptedCount: acceptedItems.length,
+        awardedPoints: totalAwarded,
+        newTotalScore: newScore,
+        message: `${acceptedItems.length} مربع با موفقیت ثبت شد و ${totalAwarded} امتیاز به حساب شما افزوده گردید.`
+      });
+    }
+
+    await client.query('BEGIN');
+    for (const item of acceptedItems) {
+      const squareKey = `${userId}:${cycle.cycleId}:${item.squareNumber}`;
+      const sessionId = "ADS_" + crypto.randomBytes(6).toString('hex');
+      await client.query(
+        `INSERT INTO public.square_states (state_key, user_id, cycle_id, square_number, status, completed_at, created_at)
+         VALUES ($1, $2, $3, $4, 'COMPLETED', $5, NOW())`,
+        [squareKey, userId, cycle.cycleId, item.squareNumber, now]
+      );
+      await client.query(
+        `INSERT INTO public.ad_sessions (session_id, user_id, square_number, cycle_id, timestamp, ad_duration_seconds, status, token, competition_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'COMPLETED', $7, $8, NOW())`,
+        [sessionId, userId, item.squareNumber, cycle.cycleId, now, item.adDurationSeconds, item.rewardNonce || null, activeCompId]
+      );
+    }
+
+    const scoreUpdate = await client.query(
+      `INSERT INTO public.user_scores (user_id, total_score, updated_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (user_id)
+       DO UPDATE SET total_score = public.user_scores.total_score + $2, updated_at = NOW()
+       RETURNING total_score`,
+      [userId, totalAwarded]
+    );
+    const newScore = Number(scoreUpdate.rows[0].total_score);
+
+    if (schemaInfo.userHasTotalScore) {
+      await client.query(
+        `UPDATE public.users SET total_score = $1, updated_at = NOW() WHERE id = $2`,
+        [newScore, userId]
+      );
+    }
+    await client.query('COMMIT');
+
+    return res.json({
+      success: true,
+      acceptedSquares: acceptedItems.map((i) => i.squareNumber),
+      skippedSquares,
+      acceptedCount: acceptedItems.length,
+      awardedPoints: totalAwarded,
+      newTotalScore: newScore,
+      message: `${acceptedItems.length} مربع با موفقیت ثبت شد و ${totalAwarded} امتیاز به حساب شما افزوده گردید.`
+    });
+  } catch (err) {
+    if (!client.isD1) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('[Ad Batch Complete Error]', err);
+    return res.status(500).json({ error: "خطا در ثبت دسته‌ای امتیازها در پایگاه داده." });
+  } finally {
+    client.release();
+  }
+});
+
 // ====================================================================
 // 5. Leaderboard API (Direct PostgreSQL Query)
 // ====================================================================

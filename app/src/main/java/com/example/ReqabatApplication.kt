@@ -73,6 +73,18 @@ class ReqabatApplication : Application(), ImageLoaderFactory {
         if (prefs.isLoggedIn && prefs.notificationsEnabled) {
             CompetitionReminderManager.scheduleInactivityReminder(this)
         }
+        if (prefs.isLoggedIn && prefs.userId.isNotBlank()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val pending = runCatching {
+                    com.example.data.local.AppDatabase.getInstance(this@ReqabatApplication)
+                        .adLogDao()
+                        .countPendingSyncLogs(prefs.userId)
+                }.getOrDefault(0)
+                if (pending > 0) {
+                    SquaresSyncScheduler.scheduleMidnightSync(this@ReqabatApplication)
+                }
+            }
+        }
     }
 
     private fun registerActivityLifecycleTracker() {

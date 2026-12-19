@@ -34,12 +34,21 @@ data class User(
  * Status of each of the 50 ad squares
  */
 enum class SquareStatus {
-    READY,      // آماده مشاهده تبلیغ
-    LOADING,    // در حال بارگذاری
-    PLAYING,    // در حال پخش
-    COMPLETED,  // تکمیل شده و قفل شده (۱ امتیاز)
-    FAILED      // ناموفق / تلاش مجدد
+    READY,        // آماده مشاهده تبلیغ
+    LOADING,      // در حال بارگذاری
+    PLAYING,      // در حال پخش
+    PENDING_SYNC, // دیده‌شده، در انتظار ارسال دسته‌ای به سرور
+    COMPLETED,    // تکمیل شده و ثبت‌شده روی سرور (۱ امتیاز)
+    FAILED        // ناموفق / تلاش مجدد
 }
+
+data class BatchAdSubmitResult(
+    val acceptedCount: Int,
+    val skippedCount: Int,
+    val awardedPoints: Int,
+    val newTotalScore: Int,
+    val message: String
+)
 
 /**
  * Represents one of the 50 reward ad squares

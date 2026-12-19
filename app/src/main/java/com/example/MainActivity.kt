@@ -152,7 +152,9 @@ class MainActivity : ComponentActivity() {
                                             val currentUserRank = uiState.leaderboard
                                                 .firstOrNull { it.isCurrentUser || it.userId == user.id }
                                                 ?.rank
-                                            val completedToday = uiState.squares.count { it.status == SquareStatus.COMPLETED }
+                                            val completedToday = uiState.squares.count {
+                                                it.status == SquareStatus.COMPLETED || it.status == SquareStatus.PENDING_SYNC
+                                            }
                                             HomeScreen(
                                                 user = user,
                                                 cycle = uiState.dailyCycle,
@@ -162,6 +164,7 @@ class MainActivity : ComponentActivity() {
                                                 promoAdBannersClockOffsetMs = uiState.promoAdBannersClockOffsetMs,
                                                 userRank = currentUserRank,
                                                 completedSquaresToday = completedToday,
+                                                pendingSyncCount = uiState.pendingSyncCount,
                                                 onPromoBannerVisible = { bannerId ->
                                                     viewModel.onPromoBannerVisible(bannerId, "home")
                                                 },
@@ -185,6 +188,12 @@ class MainActivity : ComponentActivity() {
                                             announcement = uiState.activeAnnouncement,
                                             promoAdBanners = uiState.promoAdBanners,
                                             promoAdBannersClockOffsetMs = uiState.promoAdBannersClockOffsetMs,
+                                            pendingSyncCount = uiState.pendingSyncCount,
+                                            hasCompletedFirstBatchSync = uiState.hasCompletedFirstBatchSync,
+                                            isSubmittingPendingBatch = uiState.isSubmittingPendingBatch,
+                                            infoMessage = uiState.infoMessage,
+                                            onSubmitPendingSquares = { viewModel.submitPendingSquares() },
+                                            onBack = { viewModel.navigateTo(AppScreen.HOME) },
                                             onPromoBannerVisible = { bannerId ->
                                                 viewModel.onPromoBannerVisible(bannerId, "squares")
                                             },

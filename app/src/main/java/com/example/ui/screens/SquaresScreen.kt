@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,19 +44,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,6 +109,12 @@ fun SquaresScreen(
     announcement: HomeAnnouncement? = null,
     promoAdBanners: List<PromoAdBanner> = emptyList(),
     promoAdBannersClockOffsetMs: Long = 0L,
+    pendingSyncCount: Int = 0,
+    hasCompletedFirstBatchSync: Boolean = false,
+    isSubmittingPendingBatch: Boolean = false,
+    infoMessage: String? = null,
+    onSubmitPendingSquares: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onPromoBannerVisible: (String) -> Unit = {},
     onPromoBannerClick: (PromoAdBanner) -> Unit = {},
     errorMessage: String? = null,
@@ -107,6 +123,7 @@ fun SquaresScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    var showUnsentExitWarning by remember { mutableStateOf(false) }
 
     val displaySquares = remember(squares) {
         if (squares.size >= 100) {
@@ -122,8 +139,16 @@ fun SquaresScreen(
     }
 
     val completedCount = displaySquares.count { it.status == SquareStatus.COMPLETED }
-    val remainingCount = (100 - completedCount).coerceAtLeast(0)
-    val progressFraction = (completedCount.toFloat() / 100f).coerceIn(0f, 1f)
+    val pendingFromSquares = displaySquares.count { it.status == SquareStatus.PENDING_SYNC }
+    val effectivePendingCount = maxOf(pendingSyncCount, pendingFromSquares)
+    val totalWatchedCount = completedCount + pendingFromSquares
+    val remainingCount = (100 - totalWatchedCount).coerceAtLeast(0)
+    val progressFraction = (totalWatchedCount.toFloat() / 100f).coerceIn(0f, 1f)
+    val canSubmitNow = hasCompletedFirstBatchSync || effectivePendingCount >= 5
+
+    BackHandler(enabled = effectivePendingCount > 0 && onBack != null) {
+        showUnsentExitWarning = true
+    }
 
     val effectiveNowMs = remember(promoAdBanners, promoAdBannersClockOffsetMs) {
         System.currentTimeMillis() + promoAdBannersClockOffsetMs
@@ -194,9 +219,13 @@ fun SquaresScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "${completedCount.toPersianDigits()} تکمیل  •  ${remainingCount.toPersianDigits()} باقی‌مانده",
+                            text = if (effectivePendingCount > 0) {
+                                "${completedCount.toPersianDigits()} ثبت‌شده  •  ${effectivePendingCount.toPersianDigits()} در صف ارسال  •  ${remainingCount.toPersianDigits()} باقی‌مانده"
+                            } else {
+                                "${completedCount.toPersianDigits()} تکمیل  •  ${remainingCount.toPersianDigits()} باقی‌مانده"
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary
+                            color = if (effectivePendingCount > 0) GoldLight else TextSecondary
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -222,14 +251,32 @@ fun SquaresScreen(
                     message = errorMessage,
                     tone = FeedbackTone.ERROR,
                     onDismiss = onDismissError,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
+
+            if (!infoMessage.isNullOrBlank()) {
+                LuxuryFeedbackBanner(
+                    message = infoMessage,
+                    tone = FeedbackTone.SUCCESS,
+                    onDismiss = onDismissError,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            // Batch Send & Unsent Warning Control Panel
+            PendingSquaresSendPanel(
+                pendingCount = effectivePendingCount,
+                hasCompletedFirstBatchSync = hasCompletedFirstBatchSync,
+                isSubmitting = isSubmittingPendingBatch,
+                onSubmitClick = onSubmitPendingSquares,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp)
+            )
 
             // Admin-configured scrolling colored announcement box directly above the 100 ad squares
             SquaresMarqueeBanner(
                 announcement = announcement,
-                modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 2.dp)
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 2.dp)
             )
 
             // Clean, Uncluttered 100-Squares Grid
@@ -262,6 +309,213 @@ fun SquaresScreen(
             }
         }
     }
+
+    if (showUnsentExitWarning) {
+        AlertDialog(
+            onDismissRequest = { showUnsentExitWarning = false },
+            containerColor = CharcoalSurface,
+            title = {
+                Text(
+                    text = "امتیازها هنوز ارسال نشده‌اند!",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = GoldLight
+                )
+            },
+            text = {
+                val msg = if (canSubmitNow) {
+                    "شما ${effectivePendingCount.toPersianDigits()} مربع دیده‌اید که هنوز به سرور ارسال نشده است. الان ارسال کنید یا تا ساعت ۱۲ شب به‌صورت خودکار ارسال می‌شود."
+                } else {
+                    val remaining = (5 - effectivePendingCount).coerceAtLeast(1)
+                    "شما ${effectivePendingCount.toPersianDigits()} مربع دیده‌اید که در حافظه گوشی ذخیره شده است. برای اولین ارسال دستی باید ${remaining.toPersianDigits()} مربع دیگر ببینید (در غیر این صورت تا ساعت ۱۲ شب خودکار ارسال می‌شود)."
+                }
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WarmWhite
+                )
+            },
+            confirmButton = {
+                if (canSubmitNow) {
+                    Button(
+                        onClick = {
+                            showUnsentExitWarning = false
+                            onSubmitPendingSquares()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldAccent,
+                            contentColor = ObsidianBlack
+                        )
+                    ) {
+                        Text(text = "ارسال الان", fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Button(
+                        onClick = { showUnsentExitWarning = false },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldAccent,
+                            contentColor = ObsidianBlack
+                        )
+                    ) {
+                        Text(text = "ادامه مشاهده", fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showUnsentExitWarning = false
+                        onBack?.invoke()
+                    }
+                ) {
+                    Text(text = "خروج", color = TextSecondary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PendingSquaresSendPanel(
+    pendingCount: Int,
+    hasCompletedFirstBatchSync: Boolean,
+    isSubmitting: Boolean,
+    onSubmitClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (pendingCount == 0 && hasCompletedFirstBatchSync) return
+
+    if (pendingCount == 0) {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag("pending_sync_hint_banner"),
+            shape = RoundedCornerShape(12.dp),
+            color = CharcoalSurface,
+            border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.35f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = GoldLight,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "برای کاهش مصرف سرور، بار اول حداقل ۵ مربع ببینید و سپس دکمه «ارسال» را بزنید. پس از آن هر تعداد مربع قابل ارسال است.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        return
+    }
+
+    val isEligible = hasCompletedFirstBatchSync || pendingCount >= 5
+    val remainingForFirst = (5 - pendingCount).coerceAtLeast(0)
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("pending_sync_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF211A0C),
+        border = BorderStroke(
+            width = 1.2.dp,
+            color = if (isEligible) GoldAccent else Color(0xFFF59E0B).copy(alpha = 0.75f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = "هشدار ارسال",
+                    tint = if (isEligible) GoldLight else Color(0xFFFBBF24),
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${pendingCount.toPersianDigits()} مربع دیده‌شده منتظر ارسال به سرور است",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = WarmWhite,
+                        modifier = Modifier.testTag("pending_sync_count_text")
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (!hasCompletedFirstBatchSync && pendingCount < 5) {
+                            "برای اولین ارسال باید حداقل ۵ مربع ببینید (${remainingForFirst.toPersianDigits()} مربع دیگر باقی مانده). اگر ارسال نکنید، تا ساعت ۱۲ شب به‌صورت خودکار ارسال می‌شود."
+                        } else {
+                            "هشدار: تا زمانی که دکمه «ارسال» را نزنید امتیاز روی سرور ثبت نمی‌شود (در صورت نزدن دکمه، تا ساعت ۱۲ شب خودکار ارسال می‌گردد)."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = WarmWhite.copy(alpha = 0.8f)
+                    )
+                }
+            }
+
+            Button(
+                onClick = onSubmitClick,
+                enabled = !isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_submit_pending_squares"),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isEligible) GoldAccent else Color(0xFF3E3115),
+                    contentColor = if (isEligible) ObsidianBlack else GoldLight,
+                    disabledContainerColor = DarkGraySurface,
+                    disabledContentColor = TextMuted
+                ),
+                border = if (isEligible) null else BorderStroke(1.dp, GoldAccent.copy(alpha = 0.65f))
+            ) {
+                if (isSubmitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = GoldLight
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "در حال ارسال امتیازها…",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudUpload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (!hasCompletedFirstBatchSync && pendingCount < 5) {
+                            "ارسال (${pendingCount.toPersianDigits()} از ۵)"
+                        } else {
+                            "ارسال امتیازها (${pendingCount.toPersianDigits()} مربع)"
+                        },
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -271,6 +525,7 @@ fun SquareCard(
 ) {
     val haptic = LocalHapticFeedback.current
     val isCompleted = square.status == SquareStatus.COMPLETED
+    val isPendingSync = square.status == SquareStatus.PENDING_SYNC
     val isLoading = square.status == SquareStatus.LOADING
     val isPlaying = square.status == SquareStatus.PLAYING
     val isFailed = square.status == SquareStatus.FAILED
@@ -286,6 +541,7 @@ fun SquareCard(
 
     val cardBackground = when {
         isCompleted -> Color(0xFF0E1D17)
+        isPendingSync -> Color(0xFF241B0A)
         isLoading || isPlaying -> Color(0xFF1F1A0F)
         isFailed -> Color(0xFF1E1213)
         else -> CharcoalSurface
@@ -293,6 +549,7 @@ fun SquareCard(
 
     val borderColor = when {
         isCompleted -> SuccessGreen.copy(alpha = 0.55f)
+        isPendingSync -> GoldAccent.copy(alpha = 0.85f)
         isLoading || isPlaying -> GoldAccent
         isFailed -> ErrorRed.copy(alpha = 0.6f)
         else -> LuxuryBorder
@@ -350,6 +607,25 @@ fun SquareCard(
                         Text(
                             text = square.squareNumber.toPersianDigits(),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = GoldLight
+                        )
+                    }
+                }
+                isPendingSync -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudUpload,
+                            contentDescription = "در انتظار ارسال",
+                            tint = GoldLight,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = square.squareNumber.toPersianDigits(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            ),
                             color = GoldLight
                         )
                     }

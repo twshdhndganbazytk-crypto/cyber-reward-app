@@ -190,6 +190,40 @@ class PreferencesManager(context: Context) {
         get() = prefs.getString("cached_reward_caption", "") ?: ""
         set(value) = prefs.edit().putString("cached_reward_caption", value).apply()
 
+    var hasCompletedFirstBatchSync: Boolean
+        get() {
+            val uid = userId
+            return if (uid.isNotBlank()) {
+                prefs.getBoolean("has_completed_first_batch_sync_$uid", false)
+            } else {
+                prefs.getBoolean("has_completed_first_batch_sync", false)
+            }
+        }
+        set(value) {
+            val uid = userId
+            val edit = prefs.edit().putBoolean("has_completed_first_batch_sync", value)
+            if (uid.isNotBlank()) {
+                edit.putBoolean("has_completed_first_batch_sync_$uid", value)
+            }
+            edit.apply()
+        }
+
+    var lastFullRefreshAtMs: Long
+        get() {
+            val uid = userId
+            return if (uid.isNotBlank()) {
+                prefs.getLong("last_full_refresh_ms_$uid", 0L)
+            } else {
+                0L
+            }
+        }
+        set(value) {
+            val uid = userId
+            if (uid.isNotBlank()) {
+                prefs.edit().putLong("last_full_refresh_ms_$uid", value).apply()
+            }
+        }
+
     var notificationsEnabled: Boolean
         get() = prefs.getBoolean("notifications_enabled", true)
         set(value) = prefs.edit().putBoolean("notifications_enabled", value).apply()

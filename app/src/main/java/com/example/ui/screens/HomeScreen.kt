@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,7 @@ fun HomeScreen(
     promoAdBannersClockOffsetMs: Long = 0L,
     userRank: Int? = null,
     completedSquaresToday: Int? = null,
+    pendingSyncCount: Int = 0,
     onPromoBannerVisible: (String) -> Unit = {},
     onPromoBannerClick: (PromoAdBanner) -> Unit = {},
     onNavigate: (AppScreen) -> Unit
@@ -281,6 +283,47 @@ fun HomeScreen(
                     onClick = { onNavigate(AppScreen.SQUARES) },
                     modifier = Modifier.testTag("btn_home_start_squares")
                 )
+            }
+
+            if (pendingSyncCount > 0) {
+                LuxuryCard(
+                    modifier = Modifier.testTag("home_pending_sync_warning"),
+                    borderColor = GoldAccent.copy(alpha = 0.7f),
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF211A0C),
+                    onClick = { onNavigate(AppScreen.SQUARES) },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = "هشدار ارسال امتیازها",
+                            tint = GoldLight,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${pendingSyncCount.toPersianDigits()} مربع منتظر ارسال به سرور است",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = WarmWhite
+                            )
+                            Text(
+                                text = "برای ثبت امتیاز وارد بخش مربع‌ها شده و دکمه «ارسال» را بزنید (تا ۱۲ شب خودکار ارسال می‌شود).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = WarmWhite.copy(alpha = 0.8f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = GoldLight,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
 
             // 3. Clickable Promotional Image Ad Banners (only when active & valid banners for home exist)

@@ -77,6 +77,24 @@ interface AdLogDao {
 
     @Query("SELECT COUNT(*) FROM ad_logs WHERE squareNumber = :squareNumber AND cycleId = :cycleId AND status = 'COMPLETED'")
     suspend fun countCompletedForSquareInCycle(squareNumber: Int, cycleId: String): Int
+
+    @Query("SELECT * FROM ad_logs WHERE userId = :userId AND status = 'PENDING_SYNC' ORDER BY timestamp ASC")
+    suspend fun getPendingSyncLogs(userId: String): List<AdLogEntity>
+
+    @Query("SELECT COUNT(*) FROM ad_logs WHERE userId = :userId AND status = 'PENDING_SYNC'")
+    suspend fun countPendingSyncLogs(userId: String): Int
+
+    @Query("SELECT COUNT(*) FROM ad_logs WHERE userId = :userId AND squareNumber = :squareNumber AND cycleId = :cycleId AND status IN ('PENDING_SYNC', 'COMPLETED')")
+    suspend fun countRecordedForSquareInCycle(userId: String, squareNumber: Int, cycleId: String): Int
+
+    @Query("UPDATE ad_logs SET status = 'COMPLETED' WHERE userId = :userId AND squareNumber IN (:squareNumbers) AND status = 'PENDING_SYNC'")
+    suspend fun markPendingLogsCompleted(userId: String, squareNumbers: List<Int>)
+
+    @Query("UPDATE ad_logs SET status = 'COMPLETED' WHERE userId = :userId AND status = 'PENDING_SYNC'")
+    suspend fun markAllPendingLogsCompleted(userId: String)
+
+    @Query("DELETE FROM ad_logs WHERE userId = :userId AND status = 'PENDING_SYNC' AND squareNumber IN (:squareNumbers)")
+    suspend fun deletePendingLogsBySquare(userId: String, squareNumbers: List<Int>)
 }
 
 @Dao

@@ -83,6 +83,10 @@ data class MainUiState(
     val feedbackSuccessMessage: String? = null,
     // Login Notification State
     val loginNotification: com.example.model.LoginNotificationConfig = com.example.model.LoginNotificationConfig(),
+    // Batched Squares Sync (saves server quota)
+    val pendingSyncCount: Int = 0,
+    val hasCompletedFirstBatchSync: Boolean = false,
+    val isSubmittingPendingBatch: Boolean = false,
     // Developer & Sandbox Mode
     val isTestAdsEnabled: Boolean = false
 )

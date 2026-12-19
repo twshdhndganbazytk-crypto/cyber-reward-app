@@ -558,6 +558,151 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
     });
   }
 
+  // 12b. POST /api/ads/complete-batch
+  if (method === 'POST' && pathname === '/api/ads/complete-batch') {
+    const auth = await requireUserAuth(request, env, url, db);
+    if (!auth.ok) return jsonResponse({ success: false, error: auth.error }, auth.status);
+
+    const body = await readJsonBody(request);
+    if (!body || !Array.isArray(body.items) || body.items.length === 0) {
+      return jsonResponse({ error: 'فهرست مربع‌ها نامعتبر است.' }, 400);
+    }
+    if (body.items.length > 100) {
+      return jsonResponse({ error: 'حداکثر ۱۰۰ مربع در هر ارسال مجاز است.' }, 400);
+    }
+
+    const userId = auth.user.id;
+    const cycle = await getOrCreateActiveCycle(db, userId);
+    const now = Date.now();
+    if (now >= cycle.endTime) {
+      return jsonResponse({ error: 'دوره ۲۴ ساعته منقضی شده است. جدول به‌روزرسانی شد.' }, 400);
+    }
+
+    const seenSquares = new Set();
+    const seenNonces = new Set();
+    const validItems = [];
+    for (const raw of body.items) {
+      const sq = Number(raw?.squareNumber);
+      const dur = Number(raw?.adDurationSeconds || 0);
+      const nonce = raw?.rewardNonce ? String(raw.rewardNonce).trim() : null;
+      if (!Number.isInteger(sq) || sq < 1 || sq > 100 || dur < 5) continue;
+      if (seenSquares.has(sq)) continue;
+      if (nonce && seenNonces.has(nonce)) continue;
+      seenSquares.add(sq);
+      if (nonce) seenNonces.add(nonce);
+      validItems.push({ squareNumber: sq, adDurationSeconds: dur, rewardNonce: nonce });
+    }
+    if (validItems.length === 0) {
+      return jsonResponse({ error: 'هیچ مربع معتبر با مشاهده کامل تبلیغ ارسال نشده است.' }, 400);
+    }
+
+    const existingRows = await db.queryAll(
+      `SELECT square_number FROM square_states WHERE user_id = $1 AND cycle_id = $2`,
+      [userId, cycle.cycleId]
+    );
+    const completedSet = new Set(existingRows.map((r) => Number(r.square_number)));
+
+    const candidateNonces = validItems.map((it) => it.rewardNonce).filter(Boolean);
+    const usedNoncesSet = new Set();
+    if (candidateNonces.length > 0) {
+      const placeholders = candidateNonces.map((_, idx) => `$${idx + 1}`).join(', ');
+      const nonceRows = await db.queryAll(
+        `SELECT token FROM ad_sessions WHERE token IN (${placeholders})`,
+        candidateNonces
+      );
+      for (const row of nonceRows) {
+        if (row.token) usedNoncesSet.add(String(row.token));
+      }
+    }
+
+    const acceptedItems = [];
+    const skippedSquares = [];
+    for (const item of validItems) {
+      if (completedSet.has(item.squareNumber) || (item.rewardNonce && usedNoncesSet.has(item.rewardNonce))) {
+        skippedSquares.push(item.squareNumber);
+      } else {
+        acceptedItems.push(item);
+      }
+    }
+
+    if (acceptedItems.length === 0) {
+      const scoreRow = await db.queryOne(
+        `SELECT total_score FROM user_scores WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      );
+      return jsonResponse({
+        success: true,
+        acceptedSquares: [],
+        skippedSquares,
+        acceptedCount: 0,
+        awardedPoints: 0,
+        newTotalScore: Number(scoreRow?.total_score || 0),
+        message: 'همه مربع‌های ارسالی قبلاً ثبت شده‌اند.'
+      });
+    }
+
+    const { multiplier: awardedMultiplier } = await getUserActiveTierAndMultiplier(db, userId);
+    const totalAwarded = acceptedItems.length * awardedMultiplier;
+    const activeComp = await getActiveCompetition(db);
+    const activeCompId = activeComp?.id || 'COMP_1';
+    const nowIso = new Date(now).toISOString();
+
+    const txStatements = [];
+    for (const item of acceptedItems) {
+      const squareKey = `${userId}:${cycle.cycleId}:${item.squareNumber}`;
+      const sessionId = 'ADS_' + generateSecureHex(6);
+      txStatements.push({
+        sql: `INSERT INTO square_states (state_key, user_id, cycle_id, square_number, status, completed_at, created_at)
+              VALUES ($1, $2, $3, $4, 'COMPLETED', $5, $6)`,
+        params: [squareKey, userId, cycle.cycleId, item.squareNumber, now, nowIso]
+      });
+      txStatements.push({
+        sql: `INSERT INTO ad_sessions (session_id, user_id, square_number, cycle_id, timestamp, ad_duration_seconds, status, token, competition_id, created_at)
+              VALUES ($1, $2, $3, $4, $5, $6, 'COMPLETED', $7, $8, $9)`,
+        params: [sessionId, userId, item.squareNumber, cycle.cycleId, now, item.adDurationSeconds, item.rewardNonce, activeCompId, nowIso]
+      });
+    }
+    txStatements.push({
+      sql: `INSERT INTO user_scores (user_id, total_score, updated_at)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (user_id) DO UPDATE SET total_score = user_scores.total_score + $2, updated_at = $3`,
+      params: [userId, totalAwarded, nowIso]
+    });
+    txStatements.push({
+      sql: `UPDATE users SET total_score = total_score + $1, updated_at = $2 WHERE id = $3`,
+      params: [totalAwarded, nowIso, userId]
+    });
+    txStatements.push({
+      sql: `UPDATE competitions SET total_score = total_score + $1 WHERE id = $2`,
+      params: [totalAwarded, activeCompId]
+    });
+
+    try {
+      await db.transaction(txStatements);
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return jsonResponse({ error: 'برخی از مربع‌ها یا توکن‌های ارسالی قبلاً ثبت شده‌اند.' }, 409);
+      }
+      throw err;
+    }
+
+    const scoreRow = await db.queryOne(
+      `SELECT total_score FROM user_scores WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
+    const newScore = Number(scoreRow?.total_score || totalAwarded);
+
+    return jsonResponse({
+      success: true,
+      acceptedSquares: acceptedItems.map((i) => i.squareNumber),
+      skippedSquares,
+      acceptedCount: acceptedItems.length,
+      awardedPoints: totalAwarded,
+      newTotalScore: newScore,
+      message: `${acceptedItems.length} مربع با موفقیت ثبت شد و ${totalAwarded} امتیاز به حساب شما افزوده گردید.`
+    });
+  }
+
   // 13. GET /api/leaderboard (Public display without exposing raw userId UUIDs)
   if (method === 'GET' && pathname === '/api/leaderboard') {
     let authenticatedUserId = '';

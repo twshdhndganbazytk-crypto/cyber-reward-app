@@ -105,18 +105,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 promoAdBanners = cachedBanners,
                 promoAdBannersClockOffsetMs = prefs.cachedAdBannersClockOffsetMs,
                 rewardAppearance = cachedAppearance,
+                hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync,
                 currentScreen = AppScreen.HOME,
                 isTestAdsEnabled = prefs.useTestAds
             )
         }
         com.example.CompetitionReminderManager.onUserAuthenticated(getApplication())
         preloadCachedHistories(user.id)
-        viewModelScope.launch {
-            val res = backendRepository.fetchLoginNotificationConfig()
-            if (res is Result.Success) {
-                _uiState.update { it.copy(loginNotification = res.data) }
-            }
-        }
         refreshData()
     }
 
@@ -124,8 +119,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (userId.isBlank()) return
         viewModelScope.launch {
             val cachedClaims = backendRepository.getCachedClaimsHistory(userId)
+            val pendingCount = backendRepository.getPendingSyncCount(userId)
+            val localSquares = backendRepository.getLocalSquares(userId)
+            if (pendingCount > 0) {
+                com.example.SquaresSyncScheduler.scheduleMidnightSync(getApplication())
+            }
             _uiState.update { state ->
                 state.copy(
+                    squares = if (localSquares.isNotEmpty()) localSquares else state.squares,
+                    pendingSyncCount = pendingCount,
+                    hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync,
                     userClaimsHistory = if (state.userClaimsHistory.isEmpty() && cachedClaims.isNotEmpty()) cachedClaims else state.userClaimsHistory
                 )
             }
@@ -177,17 +180,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else if (screen == AppScreen.MEMBERSHIP) {
             loadMembershipData()
         } else if (screen == AppScreen.SQUARES || screen == AppScreen.HOME) {
-            refreshData()
+            val user = _uiState.value.currentUser
+            if (user != null) {
+                val ageMs = System.currentTimeMillis() - prefs.lastFullRefreshAtMs
+                if (prefs.lastFullRefreshAtMs == 0L || ageMs > 10 * 60 * 1000L) {
+                    refreshData()
+                } else {
+                    refreshLocalSquaresState(user.id)
+                }
+            }
+        }
+    }
+
+    private fun refreshLocalSquaresState(userId: String) {
+        viewModelScope.launch {
+            val cycle = backendRepository.ensureActiveCycle(userId)
+            val localSquares = backendRepository.getLocalSquares(userId)
+            val pendingCount = backendRepository.getPendingSyncCount(userId)
+            _uiState.update {
+                it.copy(
+                    dailyCycle = cycle,
+                    squares = localSquares,
+                    pendingSyncCount = pendingCount,
+                    hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync
+                )
+            }
         }
     }
 
     fun refreshData() {
         val user = _uiState.value.currentUser ?: return
+        prefs.lastFullRefreshAtMs = System.currentTimeMillis()
         refreshAdBanners(force = true)
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val cycle = backendRepository.ensureActiveCycle(user.id)
             val squares = backendRepository.getSquares(user.id)
+            val pendingCount = backendRepository.getPendingSyncCount(user.id)
             val prizes = backendRepository.getPrizes()
 
             // Fetch active competition info & sync user score
@@ -208,10 +237,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val annResult = backendRepository.getActiveAnnouncement()
             val activeAnn = if (annResult is Result.Success) annResult.data else _uiState.value.activeAnnouncement
 
-            // Fetch login notification config
-            val loginNotifResult = backendRepository.fetchLoginNotificationConfig()
-            val loginNotif = if (loginNotifResult is Result.Success) loginNotifResult.data else _uiState.value.loginNotification
-
             _uiState.update {
                 it.copy(
                     dailyCycle = cycle,
@@ -219,21 +244,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     prizes = prizes,
                     activeCompetition = activeComp ?: it.activeCompetition,
                     activeAnnouncement = activeAnn,
-                    loginNotification = loginNotif,
                     currentUser = updatedUser,
+                    pendingSyncCount = pendingCount,
+                    hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync,
                     isLoading = false
                 )
             }
             launch(Dispatchers.IO) {
                 tapsellAdsManager.initializeSdk()
-            }
-            if (_uiState.value.leaderboard.isEmpty()) {
-                launch {
-                    val lbResult = backendRepository.fetchLeaderboard(user.id)
-                    if (lbResult is Result.Success) {
-                        _uiState.update { it.copy(leaderboard = lbResult.data) }
-                    }
-                }
             }
             checkAndShowFeedbackDialog()
         }
@@ -408,7 +426,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onSquareClicked(activity: Activity, square: AdSquare) {
         if (square.status == SquareStatus.COMPLETED) {
             _uiState.update {
-                it.copy(infoMessage = "این مربع در این دوره تکمیل شده و ۱ امتیاز آن دریافت شده است.")
+                it.copy(infoMessage = "این مربع در این دوره تکمیل شده و امتیاز آن روی سرور ثبت شده است.")
+            }
+            return
+        }
+
+        if (square.status == SquareStatus.PENDING_SYNC) {
+            _uiState.update {
+                it.copy(infoMessage = "این مربع مشاهده شده و در صف ارسال است. برای ثبت امتیاز روی دکمه «ارسال» بزنید.")
             }
             return
         }
@@ -455,40 +480,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Called when the rewarded video player finishes completely.
-     * Submits the completion proof to the backend repository.
+     * Saves completion locally in Room with ZERO immediate server requests to conserve server quota.
+     * Points are sent in ONE batch when the user taps the Send button (or automatically at midnight).
      */
     fun onAdWatchedCompletely(squareNumber: Int, durationSeconds: Int) {
         val user = _uiState.value.currentUser ?: return
 
         tapsellAdsManager.notifyAdCompleted(squareNumber, durationSeconds) { rewardNonce ->
             viewModelScope.launch {
-                _uiState.update { it.copy(isLoading = true) }
-
-                when (val result = backendRepository.completeAdAndAwardPoint(
+                when (val result = backendRepository.queueCompletedSquareLocally(
                     userId = user.id,
                     squareNumber = squareNumber,
                     rewardNonce = rewardNonce,
                     adDurationSeconds = durationSeconds
                 )) {
                     is Result.Success -> {
-                        val newScore = result.data
-                        val updatedUser = user.copy(totalScore = newScore)
-                        val squares = backendRepository.getSquares(user.id)
+                        val pendingCount = result.data
+                        val squares = backendRepository.getLocalSquares(user.id)
                         val cycle = backendRepository.ensureActiveCycle(user.id)
-                        val diff = (newScore - user.totalScore).coerceAtLeast(user.multiplier.coerceAtLeast(1))
+                        val hasDoneFirst = prefs.hasCompletedFirstBatchSync
+                        com.example.SquaresSyncScheduler.scheduleMidnightSync(getApplication())
+
+                        val hint = if (!hasDoneFirst && pendingCount < 5) {
+                            val rem = 5 - pendingCount
+                            "مربع ذخیره شد ($pendingCount در صف ارسال). برای اولین ارسال، $rem مربع دیگر ببینید و سپس دکمه «ارسال» را بزنید."
+                        } else {
+                            "مربع ذخیره شد ($pendingCount مربع آماده ارسال). برای ثبت امتیاز روی دکمه «ارسال» بزنید؛ در غیر این صورت تا ساعت ۱۲ شب خودکار ارسال می‌شود."
+                        }
 
                         _uiState.update {
                             it.copy(
-                                currentUser = updatedUser,
                                 squares = squares,
                                 dailyCycle = cycle,
+                                pendingSyncCount = pendingCount,
+                                hasCompletedFirstBatchSync = hasDoneFirst,
                                 isLoading = false,
                                 activePlayingSquare = null,
-                                awardedPointsModal = diff,
-                                infoMessage = "تبریک! $diff امتیاز به مجموع امتیازهای شما افزوده شد."
+                                errorMessage = null,
+                                infoMessage = hint
                             )
                         }
-                        loadLeaderboard()
                         tapsellAdsManager.resetState()
                     }
                     is Result.Error -> {
@@ -501,6 +532,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                         tapsellAdsManager.resetState()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Submits ALL locally queued squares in ONE single batch request to the server.
+     * First-time manual submission requires at least 5 watched squares; subsequent sends allow any count >= 1.
+     */
+    fun submitPendingSquares() {
+        val user = _uiState.value.currentUser ?: return
+        if (_uiState.value.isSubmittingPendingBatch) return
+
+        viewModelScope.launch {
+            val pendingCount = backendRepository.getPendingSyncCount(user.id)
+            if (pendingCount == 0) {
+                _uiState.update {
+                    it.copy(
+                        pendingSyncCount = 0,
+                        infoMessage = "مربع آماده‌ای برای ارسال وجود ندارد."
+                    )
+                }
+                return@launch
+            }
+            if (!prefs.hasCompletedFirstBatchSync && pendingCount < 5) {
+                val remaining = 5 - pendingCount
+                _uiState.update {
+                    it.copy(
+                        pendingSyncCount = pendingCount,
+                        errorMessage = "برای اولین ارسال باید حداقل ۵ مربع مشاهده کنید ($remaining مربع دیگر باقی مانده است). پس از اولین ارسال، محدودیت حذف می‌شود."
+                    )
+                }
+                return@launch
+            }
+
+            _uiState.update { it.copy(isSubmittingPendingBatch = true, errorMessage = null, infoMessage = null) }
+            when (val res = backendRepository.submitPendingSquaresBatch(user.id, forceIgnoreMinCount = false)) {
+                is Result.Success -> {
+                    val data = res.data
+                    val updatedUser = user.copy(totalScore = data.newTotalScore)
+                    val localSquares = backendRepository.getLocalSquares(user.id)
+                    val cycle = backendRepository.ensureActiveCycle(user.id)
+                    com.example.SquaresSyncScheduler.cancelMidnightSync(getApplication())
+
+                    _uiState.update {
+                        it.copy(
+                            currentUser = updatedUser,
+                            squares = localSquares,
+                            dailyCycle = cycle,
+                            pendingSyncCount = 0,
+                            hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync,
+                            isSubmittingPendingBatch = false,
+                            awardedPointsModal = if (data.awardedPoints > 0) data.awardedPoints else null,
+                            infoMessage = data.message
+                        )
+                    }
+                }
+                is Result.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPendingBatch = false,
+                            pendingSyncCount = backendRepository.getPendingSyncCount(user.id),
+                            errorMessage = res.message
+                        )
                     }
                 }
             }
@@ -744,6 +840,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val currentLoginNotif = _uiState.value.loginNotification
         val cachedLogin = backendRepository.parseCachedLoginNotification()
         com.example.CompetitionReminderManager.onUserLoggedOut(getApplication())
+        com.example.SquaresSyncScheduler.cancelMidnightSync(getApplication())
         prefs.clearSession()
         _uiState.update {
             MainUiState(

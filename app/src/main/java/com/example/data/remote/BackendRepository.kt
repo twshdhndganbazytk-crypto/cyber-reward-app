@@ -429,24 +429,16 @@ class BackendRepository(
     }
 
     private fun getTodayIranMidnight(nowMs: Long = System.currentTimeMillis()): Long {
-        val localCalendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Tehran"))
-        localCalendar.timeInMillis = nowMs
-        localCalendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        localCalendar.set(java.util.Calendar.MINUTE, 0)
-        localCalendar.set(java.util.Calendar.SECOND, 0)
-        localCalendar.set(java.util.Calendar.MILLISECOND, 0)
-        return localCalendar.timeInMillis
+        // Iran Standard Time is fixed UTC+3:30 year-round (matches server & Cloudflare Worker)
+        val offsetMs = (3 * 3600 + 30 * 60) * 1000L
+        val dayMs = 24 * 3600 * 1000L
+        val tehranWallMs = nowMs + offsetMs
+        val startOfDayWallMs = Math.floorDiv(tehranWallMs, dayMs) * dayMs
+        return startOfDayWallMs - offsetMs
     }
 
     private fun getNextIranMidnight(nowMs: Long = System.currentTimeMillis()): Long {
-        val localCalendar = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Tehran"))
-        localCalendar.timeInMillis = nowMs
-        localCalendar.add(java.util.Calendar.DAY_OF_YEAR, 1)
-        localCalendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        localCalendar.set(java.util.Calendar.MINUTE, 0)
-        localCalendar.set(java.util.Calendar.SECOND, 0)
-        localCalendar.set(java.util.Calendar.MILLISECOND, 0)
-        return localCalendar.timeInMillis
+        return getTodayIranMidnight(nowMs) + 24 * 3600 * 1000L
     }
 
     /**
@@ -458,8 +450,11 @@ class BackendRepository(
         val nextMidnight = getNextIranMidnight(currentTime)
         val todayMidnight = getTodayIranMidnight(currentTime)
 
-        if (currentCycleEntity == null || currentTime >= currentCycleEntity.endTimeMs || currentCycleEntity.endTimeMs != nextMidnight) {
-            // Cycle expired or midnight passed: Start new cycle resetting at midnight Iran time!
+        if (currentCycleEntity == null ||
+            currentCycleEntity.userId != userId ||
+            currentTime >= currentCycleEntity.endTimeMs
+        ) {
+            // Cycle missing, belongs to another user, or expired: start a new cycle resetting at midnight Iran time
             val newCycleId = "CYC_" + (todayMidnight / 1000)
             val startTime = todayMidnight
             val endTime = nextMidnight
@@ -548,23 +543,49 @@ class BackendRepository(
                     )
                     cycleDao.saveCycle(cycleEntity)
 
+                    val pendingLogs = adLogDao.getPendingSyncLogs(userId)
+                    val pendingBySquare = pendingLogs
+                        .filter { it.cycleId == cycleId }
+                        .associateBy { it.squareNumber }
+                    val serverCompletedPendingCleanup = mutableListOf<Int>()
+
                     val entities = mutableListOf<SquareEntity>()
                     val domainSquares = mutableListOf<AdSquare>()
                     for (i in 0 until squaresArray.length()) {
                         val sqObj = squaresArray.getJSONObject(i)
                         val num = sqObj.optInt("squareNumber")
-                        val statusStr = sqObj.optString("status", "READY")
-                        val completedAt = sqObj.optLong("completedAt", 0L).takeIf { it > 0L }
+                        val serverStatusStr = sqObj.optString("status", "READY")
+                        val serverCompletedAt = sqObj.optLong("completedAt", 0L).takeIf { it > 0L }
 
-                        entities.add(SquareEntity(squareNumber = num, status = statusStr, completedAt = completedAt, cycleId = cycleId))
+                        val pendingLog = pendingBySquare[num]
+                        val finalStatus: String
+                        val finalCompletedAt: Long?
+                        if (serverStatusStr == SquareStatus.COMPLETED.name) {
+                            finalStatus = SquareStatus.COMPLETED.name
+                            finalCompletedAt = serverCompletedAt
+                            if (pendingLog != null) {
+                                serverCompletedPendingCleanup.add(num)
+                            }
+                        } else if (pendingLog != null) {
+                            finalStatus = SquareStatus.PENDING_SYNC.name
+                            finalCompletedAt = pendingLog.timestamp
+                        } else {
+                            finalStatus = serverStatusStr
+                            finalCompletedAt = serverCompletedAt
+                        }
+
+                        entities.add(SquareEntity(squareNumber = num, status = finalStatus, completedAt = finalCompletedAt, cycleId = cycleId))
                         domainSquares.add(
                             AdSquare(
                                 squareNumber = num,
-                                status = try { SquareStatus.valueOf(statusStr) } catch (_: Exception) { SquareStatus.READY },
-                                completedAt = completedAt,
+                                status = try { SquareStatus.valueOf(finalStatus) } catch (_: Exception) { SquareStatus.READY },
+                                completedAt = finalCompletedAt,
                                 cycleId = cycleId
                             )
                         )
+                    }
+                    if (serverCompletedPendingCleanup.isNotEmpty()) {
+                        adLogDao.deletePendingLogsBySquare(userId, serverCompletedPendingCleanup)
                     }
                     if (entities.isNotEmpty()) {
                         squareDao.insertOrUpdateSquares(entities)
@@ -574,9 +595,225 @@ class BackendRepository(
             }
         } catch (_: Exception) {
         }
-        ensureActiveCycle(userId)
-        val entities = squareDao.getAllSquares()
-        entities.map { it.toDomain() }
+        getLocalSquares(userId)
+    }
+
+    /**
+     * Reads squares strictly from local Room DB with zero network calls.
+     */
+    suspend fun getLocalSquares(userId: String): List<AdSquare> = withContext(Dispatchers.IO) {
+        val cycle = ensureActiveCycle(userId)
+        val pendingBySquare = adLogDao.getPendingSyncLogs(userId)
+            .filter { it.cycleId == cycle.cycleId }
+            .associateBy { it.squareNumber }
+        squareDao.getAllSquares().map { entity ->
+            val pendingLog = pendingBySquare[entity.squareNumber]
+            if (entity.status != SquareStatus.COMPLETED.name && pendingLog != null) {
+                entity.toDomain().copy(
+                    status = SquareStatus.PENDING_SYNC,
+                    completedAt = pendingLog.timestamp
+                )
+            } else {
+                entity.toDomain()
+            }
+        }
+    }
+
+    suspend fun getPendingSyncLogs(userId: String): List<AdLogEntity> = withContext(Dispatchers.IO) {
+        adLogDao.getPendingSyncLogs(userId)
+    }
+
+    suspend fun getPendingSyncCount(userId: String): Int = withContext(Dispatchers.IO) {
+        adLogDao.countPendingSyncLogs(userId)
+    }
+
+    /**
+     * Saves a watched square locally into Room DB with ZERO network requests.
+     * Returns the updated count of pending unsent squares.
+     */
+    suspend fun queueCompletedSquareLocally(
+        userId: String,
+        squareNumber: Int,
+        rewardNonce: String,
+        adDurationSeconds: Int
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        if (squareNumber !in 1..100) {
+            return@withContext Result.Error("شماره مربع نامعتبر است.")
+        }
+        val activeCycle = ensureActiveCycle(userId)
+        if (activeCycle.isExpired) {
+            return@withContext Result.Error("دوره ۲۴ ساعته منقضی شده است. جدول در حال به‌روزرسانی است.")
+        }
+        val square = squareDao.getSquareByNumber(squareNumber)
+        if (square != null &&
+            (square.status == SquareStatus.COMPLETED.name || square.status == SquareStatus.PENDING_SYNC.name) &&
+            square.cycleId == activeCycle.cycleId
+        ) {
+            val count = adLogDao.countPendingSyncLogs(userId)
+            return@withContext Result.Success(count)
+        }
+        val alreadyRecorded = adLogDao.countRecordedForSquareInCycle(userId, squareNumber, activeCycle.cycleId)
+        if (alreadyRecorded > 0) {
+            squareDao.setSquareStatus(squareNumber, SquareStatus.PENDING_SYNC.name, System.currentTimeMillis())
+            return@withContext Result.Success(adLogDao.countPendingSyncLogs(userId))
+        }
+        if (adDurationSeconds < 5) {
+            return@withContext Result.Error("تبلیغ به طور کامل مشاهده نشد.")
+        }
+
+        val now = System.currentTimeMillis()
+        val sessionId = "PENDING_" + UUID.randomUUID().toString().take(12)
+        adLogDao.insertLog(
+            AdLogEntity(
+                sessionId = sessionId,
+                userId = userId,
+                squareNumber = squareNumber,
+                cycleId = activeCycle.cycleId,
+                timestamp = now,
+                durationSeconds = adDurationSeconds,
+                status = SquareStatus.PENDING_SYNC.name,
+                token = rewardNonce
+            )
+        )
+        squareDao.updateSquare(
+            SquareEntity(
+                squareNumber = squareNumber,
+                status = SquareStatus.PENDING_SYNC.name,
+                completedAt = now,
+                cycleId = activeCycle.cycleId
+            )
+        )
+        val pendingCount = adLogDao.countPendingSyncLogs(userId)
+        Result.Success(pendingCount)
+    }
+
+    /**
+     * Submits ALL locally queued squares in ONE single atomic HTTP request to reduce server load.
+     * - On first manual send (!forceIgnoreMinCount && !prefs.hasCompletedFirstBatchSync), requires >= 5 squares.
+     * - On subsequent sends (or midnight auto-sync), sends any count >= 1.
+     */
+    suspend fun submitPendingSquaresBatch(
+        userId: String,
+        forceIgnoreMinCount: Boolean = false
+    ): Result<com.example.model.BatchAdSubmitResult> = withContext(Dispatchers.IO) {
+        val pendingLogs = adLogDao.getPendingSyncLogs(userId)
+        if (pendingLogs.isEmpty()) {
+            return@withContext Result.Error("مربع آماده‌ای برای ارسال وجود ندارد.", 400)
+        }
+        val minRequired = if (!forceIgnoreMinCount && !prefs.hasCompletedFirstBatchSync) 5 else 1
+        if (pendingLogs.size < minRequired) {
+            val remaining = minRequired - pendingLogs.size
+            return@withContext Result.Error(
+                "برای اولین ارسال باید حداقل ۵ مربع مشاهده کنید ($remaining مربع دیگر باقی مانده است).",
+                422
+            )
+        }
+
+        val url = "${prefs.serverUrl.trimEnd('/')}/api/ads/complete-batch"
+        val itemsArray = org.json.JSONArray()
+        pendingLogs.forEach { log ->
+            itemsArray.put(
+                JSONObject().apply {
+                    put("squareNumber", log.squareNumber)
+                    put("rewardNonce", log.token)
+                    put("adDurationSeconds", log.durationSeconds)
+                    put("completedAt", log.timestamp)
+                }
+            )
+        }
+        val payload = JSONObject().apply {
+            put("userId", userId)
+            put("items", itemsArray)
+        }
+
+        var lastErrorMsg = "خطا در ارتباط با سرور برای ارسال امتیازها"
+        var lastErrorCode = -1
+
+        for (attempt in 1..2) {
+            try {
+                val reqBuilder = Request.Builder()
+                    .url(url)
+                    .header("x-user-id", userId)
+                    .header("Content-Type", "application/json")
+                if (prefs.authToken.isNotBlank()) {
+                    reqBuilder.header("Authorization", "Bearer ${prefs.authToken}")
+                    reqBuilder.header("x-auth-token", prefs.authToken)
+                }
+                val request = reqBuilder
+                    .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val body = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val json = JSONObject(body)
+                        val newScore = json.optInt("newTotalScore", prefs.totalScore)
+                        val acceptedCount = json.optInt("acceptedCount", 0)
+                        val awardedPoints = json.optInt("awardedPoints", acceptedCount)
+                        val skippedArr = json.optJSONArray("skippedSquares")
+                        val acceptedArr = json.optJSONArray("acceptedSquares")
+                        val now = System.currentTimeMillis()
+
+                        val allHandledSquares = mutableListOf<Int>()
+                        if (acceptedArr != null) {
+                            for (i in 0 until acceptedArr.length()) allHandledSquares.add(acceptedArr.optInt(i))
+                        }
+                        if (skippedArr != null) {
+                            for (i in 0 until skippedArr.length()) allHandledSquares.add(skippedArr.optInt(i))
+                        }
+                        if (allHandledSquares.isEmpty()) {
+                            allHandledSquares.addAll(pendingLogs.map { it.squareNumber })
+                        }
+
+                        allHandledSquares.distinct().forEach { sqNum ->
+                            squareDao.setSquareStatus(sqNum, SquareStatus.COMPLETED.name, now)
+                        }
+                        adLogDao.markAllPendingLogsCompleted(userId)
+
+                        userDao.updateScore(userId, newScore)
+                        prefs.totalScore = newScore
+
+                        if (!forceIgnoreMinCount || pendingLogs.size >= 5) {
+                            prefs.hasCompletedFirstBatchSync = true
+                        }
+
+                        val defaultMsg = if (acceptedCount > 0) {
+                            "$acceptedCount مربع با موفقیت ارسال شد و $awardedPoints امتیاز ثبت گردید."
+                        } else {
+                            "همه مربع‌های انتخابی قبلاً ثبت شده بودند."
+                        }
+
+                        return@withContext Result.Success(
+                            com.example.model.BatchAdSubmitResult(
+                                acceptedCount = acceptedCount,
+                                skippedCount = skippedArr?.length() ?: 0,
+                                awardedPoints = awardedPoints,
+                                newTotalScore = newScore,
+                                message = json.optString("message", defaultMsg).ifBlank { defaultMsg }
+                            )
+                        )
+                    } else {
+                        val errJson = try { JSONObject(body) } catch (_: Exception) { null }
+                        val msg = errJson?.optString("error")?.ifBlank { null }
+                            ?: "خطا در ارسال دسته‌ای مربع‌ها (کد ${response.code})"
+                        lastErrorMsg = msg
+                        lastErrorCode = response.code
+                        if (response.code in 400..499) {
+                            return@withContext Result.Error(msg, response.code)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("BackendRepository", "Attempt $attempt to submit batch failed: ${e.message}")
+                val classified = classifyNetworkException(e)
+                lastErrorMsg = "${classified.category.titlePersian}: ${classified.userFacingMessage}"
+                lastErrorCode = -1
+                if (attempt < 2) {
+                    kotlinx.coroutines.delay(1500L)
+                }
+            }
+        }
+        return@withContext Result.Error(lastErrorMsg, lastErrorCode)
     }
 
     suspend fun instantUnlockSquare(userId: String, squareNumber: Int): Result<JSONObject> = withContext(Dispatchers.IO) {

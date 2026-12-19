@@ -524,6 +524,66 @@ async function runTests() {
     pass('Panels read, GOLD ad complete, duplicate guard & removed store/support routes verified');
 
     // ------------------------------------------------------------------
+    // 9b. Batch Ad Completion (POST /api/ads/complete-batch) on D1
+    // ------------------------------------------------------------------
+    const batchEmpty = await httpRequest(port, 'POST', '/api/ads/complete-batch', {
+      userId: u2.id,
+      items: []
+    });
+    assert.strictEqual(batchEmpty.status, 400);
+
+    const batchInvalidDur = await httpRequest(port, 'POST', '/api/ads/complete-batch', {
+      userId: u2.id,
+      items: [{ squareNumber: 1, adDurationSeconds: 2, rewardNonce: 'short_n1' }]
+    });
+    assert.strictEqual(batchInvalidDur.status, 400);
+
+    // Upgrade u2 to GOLD (6X) to verify batch multiplier math
+    await d1Pool.query(`UPDATE public.users SET is_vip = 1, account_tier = 'GOLD', panel_type = 'gold', multiplier = 6 WHERE id = $1`, [u2.id]);
+    // Pre-complete square #1 via single endpoint so batch must skip it
+    const u2Sq1 = await httpRequest(port, 'POST', '/api/ads/complete', {
+      userId: u2.id,
+      squareNumber: 1,
+      adDurationSeconds: 15,
+      rewardNonce: 'u2_sq1_nonce'
+    });
+    assert.strictEqual(u2Sq1.status, 200);
+    assert.strictEqual(u2Sq1.body.newTotalScore, 6);
+
+    const batchRes = await httpRequest(port, 'POST', '/api/ads/complete-batch', {
+      userId: u2.id,
+      items: [
+        { squareNumber: 1, adDurationSeconds: 15, rewardNonce: 'u2_sq1_dup' },
+        { squareNumber: 2, adDurationSeconds: 14, rewardNonce: 'u2_sq2_nonce' },
+        { squareNumber: 2, adDurationSeconds: 14, rewardNonce: 'u2_sq2_dup_in_req' },
+        { squareNumber: 3, adDurationSeconds: 12, rewardNonce: 'u2_sq3_nonce' },
+        { squareNumber: 4, adDurationSeconds: 3, rewardNonce: 'u2_sq4_too_short' },
+        { squareNumber: 5, adDurationSeconds: 16, rewardNonce: 'u2_sq5_nonce' }
+      ]
+    });
+    assert.strictEqual(batchRes.status, 200, `Batch complete failed: ${batchRes.text}`);
+    assert.deepStrictEqual(batchRes.body.acceptedSquares, [2, 3, 5]);
+    assert.deepStrictEqual(batchRes.body.skippedSquares, [1]);
+    assert.strictEqual(batchRes.body.acceptedCount, 3);
+    assert.strictEqual(batchRes.body.awardedPoints, 18);
+    assert.strictEqual(batchRes.body.newTotalScore, 24);
+
+    // Idempotent resend of already-completed squares must award 0
+    const batchResend = await httpRequest(port, 'POST', '/api/ads/complete-batch', {
+      userId: u2.id,
+      items: [
+        { squareNumber: 2, adDurationSeconds: 14, rewardNonce: 'u2_sq2_nonce' },
+        { squareNumber: 3, adDurationSeconds: 12, rewardNonce: 'u2_sq3_retry' }
+      ]
+    });
+    assert.strictEqual(batchResend.status, 200);
+    assert.strictEqual(batchResend.body.acceptedCount, 0);
+    assert.strictEqual(batchResend.body.awardedPoints, 0);
+    assert.deepStrictEqual(batchResend.body.skippedSquares, [2, 3]);
+    assert.strictEqual(batchResend.body.newTotalScore, 24);
+    pass('D1 batch ad completion validates duration, deduplicates, applies GOLD multiplier & is idempotent');
+
+    // ------------------------------------------------------------------
     // 10. Feedback Concurrency + Reward Claim Atomic Batch & Double-Refund Prevention
     // ------------------------------------------------------------------
     const [fb1, fb2, fb3] = await Promise.all([
