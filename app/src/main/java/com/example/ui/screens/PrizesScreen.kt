@@ -113,18 +113,20 @@ fun PrizesScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        LuxuryFeedbackBanner(
-                            message = uiState.rewardsErrorMessage,
-                            tone = FeedbackTone.ERROR,
-                            onRetry = { viewModel.loadRewardsData() },
-                            onDismiss = { viewModel.clearRewardsMessages() }
-                        )
-
-                        LuxuryFeedbackBanner(
-                            message = uiState.claimSuccessMessage,
-                            tone = FeedbackTone.SUCCESS,
-                            onDismiss = { viewModel.clearRewardsMessages() }
-                        )
+                        if (!uiState.rewardsErrorMessage.isNullOrBlank()) {
+                            LuxuryFeedbackBanner(
+                                message = uiState.rewardsErrorMessage,
+                                tone = FeedbackTone.ERROR,
+                                onRetry = { viewModel.loadRewardsData() },
+                                onDismiss = { viewModel.clearRewardsMessages() }
+                            )
+                        } else if (!uiState.claimSuccessMessage.isNullOrBlank()) {
+                            LuxuryFeedbackBanner(
+                                message = uiState.claimSuccessMessage,
+                                tone = FeedbackTone.SUCCESS,
+                                onDismiss = { viewModel.clearRewardsMessages() }
+                            )
+                        }
 
                         SingleGiftBannerCard(
                             heroTitle = uiState.rewardAppearance.heroTitle.ifBlank { "جایزه ویژه دوره جاری" }

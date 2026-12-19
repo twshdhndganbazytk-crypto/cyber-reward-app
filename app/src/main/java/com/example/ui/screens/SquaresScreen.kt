@@ -250,17 +250,13 @@ fun SquaresScreen(
                 LuxuryFeedbackBanner(
                     message = errorMessage,
                     tone = FeedbackTone.ERROR,
-                    onDismiss = onDismissError,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    onDismiss = onDismissError
                 )
-            }
-
-            if (!infoMessage.isNullOrBlank()) {
+            } else if (!infoMessage.isNullOrBlank()) {
                 LuxuryFeedbackBanner(
                     message = infoMessage,
                     tone = FeedbackTone.SUCCESS,
-                    onDismiss = onDismissError,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    onDismiss = onDismissError
                 )
             }
 

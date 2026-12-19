@@ -91,7 +91,8 @@ fun AuthScreen(
     onDirectLogin: () -> Unit,
     onOtpChange: (String) -> Unit,
     onRequestOtp: () -> Unit,
-    onVerifyOtp: () -> Unit
+    onVerifyOtp: () -> Unit,
+    onDismissMessage: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     var isNoticeExpanded by remember { mutableStateOf(false) }
@@ -302,18 +303,16 @@ fun AuthScreen(
                 )
 
                 if (!state.errorMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(14.dp))
                     LuxuryFeedbackBanner(
                         message = state.errorMessage,
-                        tone = FeedbackTone.ERROR
+                        tone = FeedbackTone.ERROR,
+                        onDismiss = onDismissMessage
                     )
-                }
-
-                if (!state.infoMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(14.dp))
+                } else if (!state.infoMessage.isNullOrBlank()) {
                     LuxuryFeedbackBanner(
                         message = state.infoMessage,
-                        tone = FeedbackTone.INFO
+                        tone = FeedbackTone.INFO,
+                        onDismiss = onDismissMessage
                     )
                 }
 

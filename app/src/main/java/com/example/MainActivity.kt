@@ -52,7 +52,9 @@ import com.example.model.PromoBannerUrlValidator
 import com.example.model.SquareStatus
 import com.example.ui.components.AppBottomNavigation
 import com.example.ui.components.ExperienceFeedbackDialog
+import com.example.ui.components.FeedbackTone
 import com.example.ui.components.InAppBannerBrowserDialog
+import com.example.ui.components.LuxuryFeedbackBanner
 import com.example.ui.components.LuxuryScreenCanvas
 import com.example.ui.components.RewardCelebrationModal
 import com.example.ui.components.isNetworkAvailable
@@ -102,11 +104,7 @@ class MainActivity : ComponentActivity() {
                             }
                             startActivity(intent)
                         } catch (_: Exception) {
-                            android.widget.Toast.makeText(
-                                this@MainActivity,
-                                "مرورگری برای باز کردن این لینک در دستگاه یافت نشد.",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
+                            viewModel.showErrorMessage("مرورگری برای باز کردن این لینک در دستگاه یافت نشد.")
                         }
                     }
                 }
@@ -144,7 +142,8 @@ class MainActivity : ComponentActivity() {
                                             onDirectLogin = { viewModel.loginOrRegister() },
                                             onOtpChange = { viewModel.onOtpCodeChange(it) },
                                             onRequestOtp = { viewModel.requestOtp() },
-                                            onVerifyOtp = { viewModel.verifyOtpAndSubmit() }
+                                            onVerifyOtp = { viewModel.verifyOtpAndSubmit() },
+                                            onDismissMessage = { viewModel.clearAuthMessages() }
                                         )
                                     }
                                     AppScreen.HOME -> {
@@ -297,14 +296,12 @@ class MainActivity : ComponentActivity() {
                                     AppBottomNavigation(
                                         currentScreen = uiState.currentScreen,
                                         onScreenSelected = { screen ->
-                                            if (screen == AppScreen.LEADERBOARD && !isNetworkAvailable(this@MainActivity)) {
-                                                android.widget.Toast.makeText(
-                                                    this@MainActivity,
-                                                    "اتصال اینترنت برقرار نیست. لطفاً شبکه خود را بررسی کنید.",
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
+                                            val isOfflineLeaderboard =
+                                                screen == AppScreen.LEADERBOARD && !isNetworkAvailable(this@MainActivity)
                                             viewModel.navigateTo(screen)
+                                            if (isOfflineLeaderboard) {
+                                                viewModel.showErrorMessage("اتصال اینترنت برقرار نیست. لطفاً شبکه خود را بررسی کنید.")
+                                            }
                                         }
                                     )
                                 }
@@ -331,16 +328,32 @@ class MainActivity : ComponentActivity() {
                                                 webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                                 startActivity(webIntent)
                                             } catch (e2: Exception) {
-                                                android.widget.Toast.makeText(
-                                                    this@MainActivity,
-                                                    "امکان باز کردن مایکت یا مرورگر وجود ندارد.",
-                                                    android.widget.Toast.LENGTH_SHORT
-                                                ).show()
+                                                viewModel.showErrorMessage("امکان باز کردن مایکت یا مرورگر وجود ندارد.")
                                             }
                                         }
                                         viewModel.markFeedbackShown()
                                     }
                                 )
+                            }
+
+                            // Global Floating 4D Alert host for screens without their own banner
+                            if (uiState.currentScreen == AppScreen.HOME ||
+                                uiState.currentScreen == AppScreen.LEADERBOARD ||
+                                uiState.currentScreen == AppScreen.PROFILE
+                            ) {
+                                if (!uiState.errorMessage.isNullOrBlank()) {
+                                    LuxuryFeedbackBanner(
+                                        message = uiState.errorMessage,
+                                        tone = FeedbackTone.ERROR,
+                                        onDismiss = { viewModel.clearMessages() }
+                                    )
+                                } else if (!uiState.infoMessage.isNullOrBlank()) {
+                                    LuxuryFeedbackBanner(
+                                        message = uiState.infoMessage,
+                                        tone = FeedbackTone.INFO,
+                                        onDismiss = { viewModel.clearMessages() }
+                                    )
+                                }
                             }
 
                             // Celebratory Reward Modal

@@ -97,7 +97,6 @@ fun SupportScreen(
         } catch (_: ActivityNotFoundException) {
             feedbackTone = FeedbackTone.ERROR
             feedbackMessage = "برنامه ایمیل روی دستگاه یافت نشد. می‌توانید آدرس $supportEmail را کپی کنید."
-            Toast.makeText(context, "برنامه ایمیلی یافت نشد.", Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {
             feedbackTone = FeedbackTone.ERROR
             feedbackMessage = "امکان باز کردن برنامه ایمیل نبود. از دکمه کپی آدرس استفاده کنید."
@@ -108,7 +107,6 @@ fun SupportScreen(
         clipboardManager.setText(AnnotatedString(supportEmail))
         feedbackTone = FeedbackTone.SUCCESS
         feedbackMessage = "آدرس ایمیل پشتیبانی کپی شد: $supportEmail"
-        Toast.makeText(context, "آدرس ایمیل کپی شد.", Toast.LENGTH_SHORT).show()
     }
 
     LuxuryScreenCanvas {
@@ -130,11 +128,13 @@ fun SupportScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                LuxuryFeedbackBanner(
-                    message = feedbackMessage,
-                    tone = feedbackTone,
-                    onDismiss = { feedbackMessage = null }
-                )
+                if (!feedbackMessage.isNullOrBlank()) {
+                    LuxuryFeedbackBanner(
+                        message = feedbackMessage,
+                        tone = feedbackTone,
+                        onDismiss = { feedbackMessage = null }
+                    )
+                }
 
                 LuxuryHighlightCard(contentPadding = PaddingValues(22.dp)) {
                     Column(

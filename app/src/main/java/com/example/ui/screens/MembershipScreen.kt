@@ -107,17 +107,19 @@ fun MembershipScreen(
                         .padding(horizontal = 4.dp)
                 )
 
-                LuxuryFeedbackBanner(
-                    message = errorMessage,
-                    tone = FeedbackTone.ERROR,
-                    onDismiss = onDismissMessage
-                )
-
-                LuxuryFeedbackBanner(
-                    message = infoMessage,
-                    tone = FeedbackTone.SUCCESS,
-                    onDismiss = onDismissMessage
-                )
+                if (!errorMessage.isNullOrBlank()) {
+                    LuxuryFeedbackBanner(
+                        message = errorMessage,
+                        tone = FeedbackTone.ERROR,
+                        onDismiss = onDismissMessage
+                    )
+                } else if (!infoMessage.isNullOrBlank()) {
+                    LuxuryFeedbackBanner(
+                        message = infoMessage,
+                        tone = FeedbackTone.SUCCESS,
+                        onDismiss = onDismissMessage
+                    )
+                }
 
                 if (isLoading) {
                     Box(

@@ -626,6 +626,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(errorMessage = null, infoMessage = null) }
     }
 
+    fun showErrorMessage(message: String) {
+        _uiState.update { it.copy(errorMessage = message, infoMessage = null) }
+    }
+
+    fun clearAuthMessages() {
+        _authUiState.update { it.copy(errorMessage = null, infoMessage = null) }
+    }
+
     // --- Authentication ---
 
     private fun isAllowedPersianNameChar(ch: Char): Boolean {
