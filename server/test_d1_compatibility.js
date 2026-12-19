@@ -1,4 +1,5 @@
 const assert = require('assert');
+const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -272,10 +273,10 @@ async function runTests() {
     await d1Pool.query(
       `INSERT INTO public.store_products (id, title, description, product_type, units_granted, price_toman, myket_sku, badge, is_active, is_ready_in_myket, sort_order)
        VALUES
-         ('pkg_squares_50', 'بازگشایی ۵۰ مربع', 'توضیح ۵۰', 'SQUARE_UNLOCK', 50, 55000, 'reqabat_unlock_50', 'محبوب', 1, 1, 1),
-         ('pkg_squares_100', 'بازگشایی ۱۰۰ مربع', 'توضیح ۱۰۰', 'SQUARE_UNLOCK', 100, 100000, 'reqabat_unlock_100', 'به‌صرفه', 1, 0, 2),
-         ('pkg_upgrade_silver', 'ارتقای نقره‌ای', 'توضیح نقره', 'ACCOUNT_UPGRADE', 3, 70000, 'reqabat_upgrade_silver', 'نقره‌ای', 1, 1, 3),
-         ('pkg_upgrade_gold', 'ارتقای طلایی', 'توضیح طلا', 'ACCOUNT_UPGRADE', 6, 120000, 'reqabat_upgrade_gold', 'طلایی', 1, 1, 4)`
+         ('pkg_upgrade_silver', 'پنل نقره‌ای', 'ضریب ۳ برابری امتیاز هر مربع', 'ACCOUNT_UPGRADE', 3, 70000, 'reqabat_upgrade_silver', 'ضریب ۳X', 1, 1, 1),
+         ('pkg_upgrade_gold', 'پنل طلایی', 'ضریب ۶ برابری امتیاز هر مربع', 'ACCOUNT_UPGRADE', 6, 120000, 'reqabat_upgrade_gold', 'ضریب ۶X', 1, 1, 2),
+         ('pkg_squares_100', 'بازگشایی ۱۰۰ مربع و افزایش امتیاز', 'بازگشایی آنی ۱۰۰ مربع و افزایش امتیاز طبق سطح عضویت', 'SQUARE_UNLOCK', 100, 80000, 'reqabat_unlock_100', 'پرفروش', 1, 1, 3),
+         ('pkg_squares_50', 'بازگشایی ۵۰ مربع', 'بازگشایی آنی ۵۰ مربع و افزایش امتیاز طبق سطح عضویت', 'SQUARE_UNLOCK', 50, 45000, 'reqabat_unlock_50', 'به‌صرفه', 1, 1, 4)`
     );
     await d1Pool.query(
       `INSERT INTO public.reward_categories (id, name, slug, icon, sort_order, is_active)
@@ -516,12 +517,17 @@ async function runTests() {
     assert.strictEqual(adRes2.status, 200);
     assert.strictEqual(adRes2.body.newTotalScore, 12);
 
-    // Removed store/support endpoints must return 404
-    const removedStore = await httpRequest(port, 'GET', '/api/store/products');
-    assert.strictEqual(removedStore.status, 404);
+    // Store catalog is active; removed support endpoints must return 404
+    const storeCatRes = await httpRequest(port, 'GET', '/api/store/products');
+    assert.strictEqual(storeCatRes.status, 200);
+    assert.strictEqual(storeCatRes.body.products.length, 4);
+    assert.strictEqual(storeCatRes.body.products.find((p) => p.id === 'pkg_upgrade_silver').priceToman, 70000);
+    assert.strictEqual(storeCatRes.body.products.find((p) => p.id === 'pkg_upgrade_gold').priceToman, 120000);
+    assert.strictEqual(storeCatRes.body.products.find((p) => p.id === 'pkg_squares_100').priceToman, 80000);
+    assert.strictEqual(storeCatRes.body.products.find((p) => p.id === 'pkg_squares_50').priceToman, 45000);
     const removedSupport = await httpRequest(port, 'GET', '/api/support/tickets');
     assert.strictEqual(removedSupport.status, 404);
-    pass('Panels read, GOLD ad complete, duplicate guard & removed store/support routes verified');
+    pass('Panels read, GOLD ad complete, duplicate guard, store catalog & removed support route verified');
 
     // ------------------------------------------------------------------
     // 9b. Batch Ad Completion (POST /api/ads/complete-batch) on D1
@@ -582,6 +588,139 @@ async function runTests() {
     assert.deepStrictEqual(batchResend.body.skippedSquares, [2, 3]);
     assert.strictEqual(batchResend.body.newTotalScore, 24);
     pass('D1 batch ad completion validates duration, deduplicates, applies GOLD multiplier & is idempotent');
+
+    // ------------------------------------------------------------------
+    // 9c. Store & Myket RSA-SHA1 Verify Purchase (Silver 3X, Gold 6X, 50/100 Unlock Multiplier Math)
+    // ------------------------------------------------------------------
+    const u3Res = await httpRequest(port, 'POST', '/api/auth/login', {
+      phoneNumber: '09120000003',
+      password: 'Password123',
+      firstName: 'سارا',
+      lastName: 'کریمی'
+    });
+    assert.strictEqual(u3Res.status, 200);
+    const u3 = u3Res.body.user;
+    const u3Headers = { 'x-auth-token': u3.token, 'x-user-id': u3.id };
+
+    const { publicKey: testPubDer, privateKey: testPrivPem } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 1024,
+      publicKeyEncoding: { type: 'spki', format: 'der' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+    });
+    const signMyket = (payloadObj) => {
+      const purchaseData = JSON.stringify(payloadObj);
+      const signer = crypto.createSign('RSA-SHA1');
+      signer.update(purchaseData);
+      const signature = signer.sign(testPrivPem, 'base64');
+      return {
+        purchaseToken: payloadObj.purchaseToken,
+        orderId: payloadObj.orderId || '',
+        purchaseData,
+        signature
+      };
+    };
+
+    const prevMyketKey = process.env.MYKET_PUBLIC_KEY;
+    process.env.MYKET_PUBLIC_KEY = testPubDer.toString('base64');
+    try {
+      // Invalid signature rejected
+      const badSigRes = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_squares_50',
+        purchaseToken: 'd1_bad_sig_tok',
+        purchaseData: JSON.stringify({ productId: 'reqabat_unlock_50', purchaseToken: 'd1_bad_sig_tok' }),
+        signature: 'aW52YWxpZA=='
+      }, u3Headers);
+      assert.strictEqual(badSigRes.status, 403);
+
+      // NORMAL (1X) buys 50 squares -> +50 pts
+      const normal50Signed = signMyket({
+        productId: 'reqabat_unlock_50',
+        purchaseToken: 'd1_tok_normal_50',
+        orderId: 'ord_n50'
+      });
+      const normal50Res = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_squares_50',
+        ...normal50Signed
+      }, u3Headers);
+      assert.strictEqual(normal50Res.status, 200, `Normal 50 failed: ${normal50Res.text}`);
+      assert.strictEqual(normal50Res.body.awardedPoints, 50);
+      assert.strictEqual(normal50Res.body.newTotalScore, 50);
+
+      // Replay token rejected
+      const replayRes = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_squares_50',
+        ...normal50Signed
+      }, u3Headers);
+      assert.strictEqual(replayRes.status, 409);
+
+      // Upgrade u3 to SILVER (3X)
+      const silverSigned = signMyket({
+        productId: 'reqabat_upgrade_silver',
+        purchaseToken: 'd1_tok_silver',
+        orderId: 'ord_sil'
+      });
+      const silverRes = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_upgrade_silver',
+        ...silverSigned
+      }, u3Headers);
+      assert.strictEqual(silverRes.status, 200, `Silver upgrade failed: ${silverRes.text}`);
+      assert.strictEqual(silverRes.body.accountTier, 'SILVER');
+      assert.strictEqual(silverRes.body.multiplier, 3);
+
+      // Same-tier SILVER purchase rejected
+      const silverDupRes = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_upgrade_silver',
+        ...signMyket({ productId: 'reqabat_upgrade_silver', purchaseToken: 'd1_tok_silver_2' })
+      }, u3Headers);
+      assert.strictEqual(silverDupRes.status, 409);
+
+      // SILVER (3X) buys 50 squares -> +150 pts (total 200)
+      const silver50Res = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_squares_50',
+        ...signMyket({ productId: 'reqabat_unlock_50', purchaseToken: 'd1_tok_silver_50' })
+      }, u3Headers);
+      assert.strictEqual(silver50Res.status, 200, `Silver 50 failed: ${silver50Res.text}`);
+      assert.strictEqual(silver50Res.body.awardedPoints, 150);
+      assert.strictEqual(silver50Res.body.newTotalScore, 200);
+
+      // Upgrade u3 to GOLD (6X)
+      const goldRes = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_upgrade_gold',
+        ...signMyket({ productId: 'reqabat_upgrade_gold', purchaseToken: 'd1_tok_gold' })
+      }, u3Headers);
+      assert.strictEqual(goldRes.status, 200, `Gold upgrade failed: ${goldRes.text}`);
+      assert.strictEqual(goldRes.body.accountTier, 'GOLD');
+      assert.strictEqual(goldRes.body.multiplier, 6);
+
+      // Downgrade GOLD -> SILVER rejected
+      const downgradeRes = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_upgrade_silver',
+        ...signMyket({ productId: 'reqabat_upgrade_silver', purchaseToken: 'd1_tok_down' })
+      }, u3Headers);
+      assert.strictEqual(downgradeRes.status, 409);
+
+      // GOLD (6X) buys 100 squares -> +600 pts (total 800)
+      const gold100Res = await httpRequest(port, 'POST', '/api/store/verify-purchase', {
+        productId: 'pkg_squares_100',
+        ...signMyket({ productId: 'reqabat_unlock_100', purchaseToken: 'd1_tok_gold_100' })
+      }, u3Headers);
+      assert.strictEqual(gold100Res.status, 200, `Gold 100 failed: ${gold100Res.text}`);
+      assert.strictEqual(gold100Res.body.awardedPoints, 600);
+      assert.strictEqual(gold100Res.body.newTotalScore, 800);
+
+      const entRes = await httpRequest(port, 'GET', '/api/store/user-entitlements', null, u3Headers);
+      assert.strictEqual(entRes.status, 200);
+      assert.strictEqual(entRes.body.entitlements.accountTier, 'GOLD');
+      assert.strictEqual(entRes.body.entitlements.multiplier, 6);
+
+      const purRes = await httpRequest(port, 'GET', '/api/store/purchases', null, u3Headers);
+      assert.strictEqual(purRes.status, 200);
+      assert.strictEqual(purRes.body.purchases.length, 5);
+    } finally {
+      if (prevMyketKey === undefined) delete process.env.MYKET_PUBLIC_KEY;
+      else process.env.MYKET_PUBLIC_KEY = prevMyketKey;
+    }
+    pass('D1 Myket store purchase verification, RSA-SHA1 guard, replay/downgrade guards & multiplier math verified');
 
     // ------------------------------------------------------------------
     // 10. Feedback Concurrency + Reward Claim Atomic Batch & Double-Refund Prevention

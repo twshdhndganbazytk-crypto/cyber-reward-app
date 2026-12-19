@@ -241,7 +241,12 @@ async function runTests() {
     const signer = crypto.createSign('RSA-SHA1');
     signer.update(purchaseData);
     const signature = signer.sign(privateKey, 'base64');
-    return { purchaseData, signature };
+    return {
+      purchaseToken: payloadObj.purchaseToken,
+      orderId: payloadObj.orderId || '',
+      purchaseData,
+      signature
+    };
   }
 
   const ADMIN_KEY = 'TEST_SECURE_ADMIN_KEY_2026';
@@ -429,7 +434,7 @@ async function runTests() {
   const user2Id = user2Login.data.user.id;
   const user2Token = user2Login.data.user.token;
 
-  console.log('6. Testing Panels Endpoints & Removed Store Routes Return 404...');
+  console.log('6. Testing Panels Endpoints, Store Catalog & Removed Instant-Unlock Route...');
   const panelsRes = await req('/api/panels');
   assert.equal(panelsRes.status, 200);
   assert.ok(Array.isArray(panelsRes.data.panels));
@@ -440,9 +445,15 @@ async function runTests() {
   assert.equal(panelMe.status, 200);
   assert.equal(panelMe.data.membership.multiplier, 1);
 
-  assert.equal((await req('/api/store/products')).status, 404);
-  assert.equal((await req('/api/store/purchases', { headers: { 'Authorization': `Bearer ${userToken}` } })).status, 404);
-  assert.equal((await req('/api/store/verify-purchase', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: {} })).status, 404);
+  const storeProductsRes = await req('/api/store/products');
+  assert.equal(storeProductsRes.status, 200);
+  assert.equal(storeProductsRes.data.products.length, 4);
+  assert.equal(storeProductsRes.data.products.find((p) => p.id === 'pkg_upgrade_silver').priceToman, 70000);
+  assert.equal(storeProductsRes.data.products.find((p) => p.id === 'pkg_upgrade_gold').priceToman, 120000);
+  assert.equal(storeProductsRes.data.products.find((p) => p.id === 'pkg_squares_100').priceToman, 80000);
+  assert.equal(storeProductsRes.data.products.find((p) => p.id === 'pkg_squares_50').priceToman, 45000);
+  assert.equal((await req('/api/store/purchases')).status, 401);
+  assert.equal((await req('/api/store/verify-purchase', { method: 'POST', body: {} })).status, 401);
   assert.equal((await req('/api/squares/instant-unlock', { method: 'POST', headers: { 'Authorization': `Bearer ${userToken}` }, body: { squareNumber: 10 } })).status, 404);
 
   console.log('7. Testing Rewards CRUD, Atomic Claim, Double-Refund Prevention...');
@@ -625,6 +636,132 @@ async function runTests() {
     headers: { 'Authorization': `Bearer ${userToken}` }
   });
   assert.equal(compAfterBatch.data.userScore, 6);
+
+  console.log('11. Testing Store & Myket RSA-SHA1 Verify Purchase (Silver 3X, Gold 6X, 50/100 Unlock Multiplier Math)...');
+  const storeUserLogin = await req('/api/auth/login', {
+    method: 'POST',
+    body: { firstName: 'نازنین', lastName: 'موسوی', phoneNumber: '09128887766', password: 'StorePass123' }
+  });
+  assert.equal(storeUserLogin.status, 200);
+  const storeToken = storeUserLogin.data.user.token;
+  const storeHeaders = { Authorization: `Bearer ${storeToken}` };
+
+  // Invalid signature rejected
+  const badSig = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: {
+      productId: 'pkg_squares_50',
+      purchaseToken: 'wk_bad_sig',
+      purchaseData: JSON.stringify({ productId: 'reqabat_unlock_50', purchaseToken: 'wk_bad_sig' }),
+      signature: 'aW52YWxpZA=='
+    }
+  });
+  assert.equal(badSig.status, 403);
+
+  // NORMAL (1X) buys 50 squares -> +50 pts
+  const wNormal50Signed = signMyketPayload({
+    productId: 'reqabat_unlock_50',
+    purchaseToken: 'wk_tok_n50',
+    orderId: 'wk_ord_n50'
+  });
+  const wNormal50 = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: { productId: 'pkg_squares_50', ...wNormal50Signed }
+  });
+  assert.equal(wNormal50.status, 200);
+  assert.equal(wNormal50.data.awardedPoints, 50);
+  assert.equal(wNormal50.data.newTotalScore, 50);
+
+  // Upgrade to SILVER (3X)
+  const wSilver = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: {
+      productId: 'pkg_upgrade_silver',
+      ...signMyketPayload({ productId: 'reqabat_upgrade_silver', purchaseToken: 'wk_tok_silver' })
+    }
+  });
+  assert.equal(wSilver.status, 200);
+  assert.equal(wSilver.data.accountTier, 'SILVER');
+  assert.equal(wSilver.data.multiplier, 3);
+
+  // Same-tier SILVER rejected
+  const wSilverDup = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: {
+      productId: 'pkg_upgrade_silver',
+      ...signMyketPayload({ productId: 'reqabat_upgrade_silver', purchaseToken: 'wk_tok_silver_2' })
+    }
+  });
+  assert.equal(wSilverDup.status, 409);
+
+  // SILVER (3X) buys 50 squares -> +150 pts (total 200)
+  const wSilver50Signed = signMyketPayload({ productId: 'reqabat_unlock_50', purchaseToken: 'wk_tok_s50' });
+  const wSilver50 = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: { productId: 'pkg_squares_50', ...wSilver50Signed }
+  });
+  assert.equal(wSilver50.status, 200);
+  assert.equal(wSilver50.data.awardedPoints, 150);
+  assert.equal(wSilver50.data.newTotalScore, 200);
+
+  // Replay token rejected
+  const wReplay = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: { productId: 'pkg_squares_50', ...wSilver50Signed }
+  });
+  assert.equal(wReplay.status, 409);
+
+  // Upgrade to GOLD (6X)
+  const wGold = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: {
+      productId: 'pkg_upgrade_gold',
+      ...signMyketPayload({ productId: 'reqabat_upgrade_gold', purchaseToken: 'wk_tok_gold' })
+    }
+  });
+  assert.equal(wGold.status, 200);
+  assert.equal(wGold.data.accountTier, 'GOLD');
+  assert.equal(wGold.data.multiplier, 6);
+
+  // Downgrade GOLD -> SILVER rejected
+  const wDowngrade = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: {
+      productId: 'pkg_upgrade_silver',
+      ...signMyketPayload({ productId: 'reqabat_upgrade_silver', purchaseToken: 'wk_tok_down' })
+    }
+  });
+  assert.equal(wDowngrade.status, 409);
+
+  // GOLD (6X) buys 100 squares -> +600 pts (total 800)
+  const wGold100 = await req('/api/store/verify-purchase', {
+    method: 'POST',
+    headers: storeHeaders,
+    body: {
+      productId: 'pkg_squares_100',
+      ...signMyketPayload({ productId: 'reqabat_unlock_100', purchaseToken: 'wk_tok_g100' })
+    }
+  });
+  assert.equal(wGold100.status, 200);
+  assert.equal(wGold100.data.awardedPoints, 600);
+  assert.equal(wGold100.data.newTotalScore, 800);
+
+  const wEnt = await req('/api/store/user-entitlements', { headers: storeHeaders });
+  assert.equal(wEnt.status, 200);
+  assert.equal(wEnt.data.entitlements.accountTier, 'GOLD');
+  assert.equal(wEnt.data.entitlements.multiplier, 6);
+
+  const wPur = await req('/api/store/purchases', { headers: storeHeaders });
+  assert.equal(wPur.status, 200);
+  assert.equal(wPur.data.purchases.length, 5);
 
   if (pgPool) await pgPool.end();
   console.log(

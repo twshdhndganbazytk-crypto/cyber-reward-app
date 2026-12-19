@@ -277,7 +277,14 @@ class MainActivity : ComponentActivity() {
                                             infoMessage = uiState.infoMessage,
                                             onRefresh = { viewModel.loadMembershipData() },
                                             onDismissMessage = { viewModel.clearMessages() },
-                                            onBack = { viewModel.navigateTo(AppScreen.HOME) }
+                                            onBack = { viewModel.navigateTo(AppScreen.HOME) },
+                                            storeProducts = uiState.storeProducts,
+                                            purchasingProductId = uiState.purchasingProductId,
+                                            userPanelType = uiState.currentUser?.panelType,
+                                            userMultiplier = uiState.currentUser?.multiplier,
+                                            onPurchaseProduct = { product ->
+                                                viewModel.purchaseStoreProduct(this@MainActivity, product)
+                                            }
                                         )
                                     }
                                     AppScreen.SUPPORT -> {

@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ads.AdPlaybackState
 import com.example.ads.TapsellAdsManager
+import com.example.billing.BillingResult
+import com.example.billing.MyketBillingManager
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.remote.BackendRepository
@@ -13,6 +15,7 @@ import com.example.data.remote.Result
 import com.example.model.AdSquare
 import com.example.model.DailyCycle
 import com.example.model.SquareStatus
+import com.example.model.StoreProduct
 import com.example.model.User
 import com.example.ui.components.toPersianDigits
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +34,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val database = AppDatabase.getInstance(application)
     val backendRepository = BackendRepository(application, database, prefs)
     val tapsellAdsManager = TapsellAdsManager(application, prefs)
+    val billingManager = MyketBillingManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -865,6 +869,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isMembershipLoading = true, errorMessage = null) }
             val panelsResult = backendRepository.getPanels()
             val membershipResult = backendRepository.getMyMembership(user.id)
+            val productsResult = backendRepository.fetchStoreProducts()
 
             var panelsList = emptyList<org.json.JSONObject>()
             if (panelsResult is Result.Success) {
@@ -889,12 +894,185 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
+            val loadedProducts = if (productsResult is Result.Success && productsResult.data.isNotEmpty()) {
+                productsResult.data.sortedBy { it.sortOrder }
+            } else {
+                canonicalFallbackStoreProducts()
+            }
+
             _uiState.update {
                 it.copy(
                     panels = panelsList,
                     userMembership = memObj,
+                    storeProducts = loadedProducts,
                     isMembershipLoading = false
                 )
+            }
+        }
+    }
+
+    fun canonicalFallbackStoreProducts(): List<StoreProduct> = listOf(
+        StoreProduct(
+            id = "pkg_upgrade_silver",
+            title = "پنل نقره‌ای",
+            description = "ارتقای دائمی سطح حساب به نقره‌ای: هر مربع تبلیغ و هر مربع خریداری‌شده با ضریب ۳ برابری محاسبه می‌شود (۳ امتیاز به ازای هر مربع).",
+            productType = "ACCOUNT_UPGRADE",
+            unitsGranted = 3,
+            priceToman = 70_000L,
+            myketSku = MyketBillingManager.SKU_UPGRADE_SILVER,
+            badge = "ضریب ۳X",
+            isActive = true,
+            isReadyInMyket = true,
+            sortOrder = 1
+        ),
+        StoreProduct(
+            id = "pkg_upgrade_gold",
+            title = "پنل طلایی",
+            description = "بالاترین سطح عضویت ویژه طلایی: هر مربع تبلیغ و هر مربع خریداری‌شده با ضریب ۶ برابری محاسبه می‌شود (۶ امتیاز به ازای هر مربع).",
+            productType = "ACCOUNT_UPGRADE",
+            unitsGranted = 6,
+            priceToman = 120_000L,
+            myketSku = MyketBillingManager.SKU_UPGRADE_GOLD,
+            badge = "ضریب ۶X",
+            isActive = true,
+            isReadyInMyket = true,
+            sortOrder = 2
+        ),
+        StoreProduct(
+            id = "pkg_squares_100",
+            title = "بازگشایی ۱۰۰ مربع و افزایش امتیاز",
+            description = "بازگشایی آنی ۱۰۰ مربع و افزایش مستقیم امتیاز طبق ضریب عضویت فعلی شما.",
+            productType = "SQUARE_UNLOCK",
+            unitsGranted = 100,
+            priceToman = 80_000L,
+            myketSku = MyketBillingManager.SKU_SQUARES_100,
+            badge = "پرفروش",
+            isActive = true,
+            isReadyInMyket = true,
+            sortOrder = 3
+        ),
+        StoreProduct(
+            id = "pkg_squares_50",
+            title = "بازگشایی ۵۰ مربع",
+            description = "بازگشایی آنی ۵۰ مربع و افزایش مستقیم امتیاز طبق ضریب عضویت فعلی شما.",
+            productType = "SQUARE_UNLOCK",
+            unitsGranted = 50,
+            priceToman = 45_000L,
+            myketSku = MyketBillingManager.SKU_SQUARES_50,
+            badge = "به‌صرفه",
+            isActive = true,
+            isReadyInMyket = true,
+            sortOrder = 4
+        )
+    )
+
+    fun purchaseStoreProduct(activity: Activity, product: StoreProduct) {
+        val user = _uiState.value.currentUser ?: return
+        if (_uiState.value.purchasingProductId != null) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(purchasingProductId = product.id, errorMessage = null, infoMessage = null) }
+            when (val billRes = billingManager.launchPurchaseFlow(
+                activity = activity,
+                sku = product.myketSku,
+                isReadyInMyket = product.isReadyInMyket,
+                developerPayload = user.id
+            )) {
+                is BillingResult.Success -> {
+                    val pData = billRes.data
+                    if (pData == null || pData.purchaseToken.isBlank()) {
+                        _uiState.update {
+                            it.copy(
+                                purchasingProductId = null,
+                                errorMessage = "اطلاعات خرید از مایکت دریافت نشد. لطفاً دوباره تلاش کنید."
+                            )
+                        }
+                        return@launch
+                    }
+
+                    when (val verifyRes = backendRepository.verifyStorePurchase(
+                        userId = user.id,
+                        productId = product.id,
+                        purchaseToken = pData.purchaseToken,
+                        orderId = pData.orderId,
+                        packageName = pData.packageName,
+                        purchaseData = pData.rawPurchaseData,
+                        signature = pData.signature
+                    )) {
+                        is Result.Success -> {
+                            val json = verifyRes.data
+                            val newScore = json.optInt("newTotalScore", user.totalScore)
+                            val awardedPoints = json.optInt("awardedPoints", 0)
+                            val newPanel = json.optString("panelType", user.panelType)
+                            val newMult = json.optInt("multiplier", user.multiplier)
+                            val msg = json.optString("message").ifBlank { "خرید شما با موفقیت تایید و فعال شد." }
+
+                            val updatedUser = user.copy(
+                                totalScore = newScore,
+                                panelType = newPanel,
+                                multiplier = newMult
+                            )
+                            prefs.totalScore = newScore
+                            prefs.saveMembershipSession(newPanel, newMult)
+                            database.userDao().updateScore(user.id, newScore)
+
+                            if (product.productType == "SQUARE_UNLOCK") {
+                                billingManager.consumePurchase(pData.purchaseToken)
+                                val refreshedSquares = backendRepository.getSquares(user.id)
+                                _uiState.update {
+                                    it.copy(
+                                        currentUser = updatedUser,
+                                        squares = refreshedSquares,
+                                        purchasingProductId = null,
+                                        infoMessage = msg,
+                                        awardedPointsModal = if (awardedPoints > 0) awardedPoints else it.awardedPointsModal
+                                    )
+                                }
+                            } else {
+                                _uiState.update {
+                                    it.copy(
+                                        currentUser = updatedUser,
+                                        purchasingProductId = null,
+                                        infoMessage = msg
+                                    )
+                                }
+                                loadMembershipData()
+                            }
+                        }
+                        is Result.Error -> {
+                            _uiState.update {
+                                it.copy(
+                                    purchasingProductId = null,
+                                    errorMessage = verifyRes.message
+                                )
+                            }
+                        }
+                    }
+                }
+                is BillingResult.MyketNotInstalled -> {
+                    _uiState.update {
+                        it.copy(
+                            purchasingProductId = null,
+                            errorMessage = billRes.message
+                        )
+                    }
+                }
+                is BillingResult.UnderPreparation -> {
+                    _uiState.update {
+                        it.copy(
+                            purchasingProductId = null,
+                            errorMessage = billRes.message
+                        )
+                    }
+                }
+                is BillingResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            purchasingProductId = null,
+                            errorMessage = billRes.message
+                        )
+                    }
+                }
             }
         }
     }
@@ -1039,6 +1217,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             backendRepository.recordAdBannerClick(banner.id, userId, tapNonce, placement)
         }
         onOpenUrl(safeUrl, banner.linkOpenMode)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        billingManager.endConnection()
     }
 }
 

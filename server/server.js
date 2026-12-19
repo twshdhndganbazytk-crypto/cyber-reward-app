@@ -1728,14 +1728,122 @@ app.get('/api/squares', ensureDatabaseReady, async (req, res) => {
 // ====================================================================
 // Membership Panels & Myket Billing Verification APIs
 // ====================================================================
+const DEFAULT_MYKET_PUBLIC_KEY =
+  'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCIUMmkIxGVpyKupQajOZqGfhYSkoGA0I1rhDiTLkKCiObtCnqXHJYdTJTRYKlSmA/KIIa4rC08CoZILDRjKKVt+Z3ZOt2pONjTr6jt+FtObbg7bNpTSWbcUE6Np5rz/nV/wHfQvn3wv/AJ9UFW95qAaKpwf0CZLLxG8a33BaB4dwIDAQAB';
+
+const CANONICAL_STORE_PRODUCTS = [
+  {
+    id: 'pkg_upgrade_silver',
+    title: 'پنل نقره‌ای',
+    description: 'ارتقای دائمی سطح حساب به نقره‌ای: هر مربع تبلیغ و هر مربع خریداری‌شده با ضریب ۳ برابری محاسبه می‌شود (۳ امتیاز به ازای هر مربع).',
+    productType: 'ACCOUNT_UPGRADE',
+    unitsGranted: 3,
+    priceToman: 70000,
+    myketSku: 'reqabat_upgrade_silver',
+    badge: 'ضریب ۳X',
+    isActive: true,
+    isReadyInMyket: true,
+    sortOrder: 1
+  },
+  {
+    id: 'pkg_upgrade_gold',
+    title: 'پنل طلایی',
+    description: 'بالاترین سطح عضویت ویژه طلایی: هر مربع تبلیغ و هر مربع خریداری‌شده با ضریب ۶ برابری محاسبه می‌شود (۶ امتیاز به ازای هر مربع).',
+    productType: 'ACCOUNT_UPGRADE',
+    unitsGranted: 6,
+    priceToman: 120000,
+    myketSku: 'reqabat_upgrade_gold',
+    badge: 'ضریب ۶X',
+    isActive: true,
+    isReadyInMyket: true,
+    sortOrder: 2
+  },
+  {
+    id: 'pkg_squares_100',
+    title: 'بازگشایی ۱۰۰ مربع و افزایش امتیاز',
+    description: 'بازگشایی آنی ۱۰۰ مربع و افزایش مستقیم امتیاز طبق ضریب عضویت فعلی شما (عادی: ۱۰۰، نقره‌ای: ۳۰۰، طلایی: ۶۰۰ امتیاز).',
+    productType: 'SQUARE_UNLOCK',
+    unitsGranted: 100,
+    priceToman: 80000,
+    myketSku: 'reqabat_unlock_100',
+    badge: 'پرفروش',
+    isActive: true,
+    isReadyInMyket: true,
+    sortOrder: 3
+  },
+  {
+    id: 'pkg_squares_50',
+    title: 'بازگشایی ۵۰ مربع',
+    description: 'بازگشایی آنی ۵۰ مربع و افزایش مستقیم امتیاز طبق ضریب عضویت فعلی شما (عادی: ۵۰، نقره‌ای: ۱۵۰، طلایی: ۳۰۰ امتیاز).',
+    productType: 'SQUARE_UNLOCK',
+    unitsGranted: 50,
+    priceToman: 45000,
+    myketSku: 'reqabat_unlock_50',
+    badge: 'به‌صرفه',
+    isActive: true,
+    isReadyInMyket: true,
+    sortOrder: 4
+  }
+];
+
+function verifyMyketSignatureNode(signedData, signatureBase64) {
+  if (!signedData || !signatureBase64) return false;
+  try {
+    const rawKey = String(process.env.MYKET_PUBLIC_KEY || DEFAULT_MYKET_PUBLIC_KEY)
+      .replace(/-----BEGIN PUBLIC KEY-----/g, '')
+      .replace(/-----END PUBLIC KEY-----/g, '')
+      .replace(/\s+/g, '');
+    const pemKey = `-----BEGIN PUBLIC KEY-----\n${rawKey.match(/.{1,64}/g).join('\n')}\n-----END PUBLIC KEY-----`;
+    const verifier = crypto.createVerify('RSA-SHA1');
+    verifier.update(String(signedData));
+    verifier.end();
+    return verifier.verify(pemKey, String(signatureBase64).trim(), 'base64');
+  } catch (err) {
+    console.warn('[Node Myket RSA Verify Warning]', err.message);
+    return false;
+  }
+}
+
+async function loadStoreProductsNode() {
+  try {
+    const res = await pool.query(
+      `SELECT id, title, description, product_type, units_granted, price_toman, myket_sku, badge, is_active, is_ready_in_myket, sort_order
+       FROM public.store_products
+       WHERE is_active = true
+       ORDER BY sort_order ASC`
+    );
+    if (res.rows && res.rows.length > 0) {
+      return res.rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        productType: r.product_type,
+        unitsGranted: Number(r.units_granted || 0),
+        priceToman: Number(r.price_toman || 0),
+        myketSku: r.myket_sku,
+        badge: r.badge || '',
+        isActive: Boolean(r.is_active),
+        isReadyInMyket: Boolean(r.is_ready_in_myket),
+        sortOrder: Number(r.sort_order || 0)
+      }));
+    }
+  } catch (_) {}
+  return CANONICAL_STORE_PRODUCTS;
+}
+
 app.get('/api/panels', ensureDatabaseReady, async (req, res) => {
+  const products = await loadStoreProductsNode();
+  const silver = products.find((p) => p.id === 'pkg_upgrade_silver');
+  const gold = products.find((p) => p.id === 'pkg_upgrade_gold');
+  const silverPrice = silver ? silver.priceToman : 70000;
+  const goldPrice = gold ? gold.priceToman : 120000;
   res.json({
     success: true,
     panels: [
       { id: "free", name: "پنل عادی", priceToman: 0, multiplier: 1, description: "رایگان - ضریب ۱ برابری امتیاز هر مربع" },
-      { id: "silver", name: "پنل نقره‌ای", priceToman: 55000, multiplier: 2, description: "ضریب ۲ برابری امتیاز هر مربع (اعتبار تا پایان دوره جاری)" },
-      { id: "gold", name: "پنل طلایی", priceToman: 105000, multiplier: 4, description: "ضریب ۴ برابری امتیاز هر مربع (اعتبار تا پایان دوره جاری)" },
-      { id: "gold_upgrade", name: "ارتقا از نقره‌ای به طلایی", priceToman: 105000, multiplier: 4, description: "ارتقا به پنل طلایی با حفظ امتیازات قبلی" }
+      { id: "silver", name: silver?.title || "پنل نقره‌ای", priceToman: silverPrice, multiplier: 3, description: "ضریب ۳ برابری امتیاز هر مربع (۳ امتیاز)" },
+      { id: "gold", name: gold?.title || "پنل طلایی", priceToman: goldPrice, multiplier: 6, description: "ضریب ۶ برابری امتیاز هر مربع (۶ امتیاز)" },
+      { id: "gold_upgrade", name: "ارتقا از نقره‌ای به طلایی", priceToman: goldPrice, multiplier: 6, description: "ارتقا به پنل طلایی (ضریب ۶X) با حفظ امتیازات قبلی" }
     ]
   });
 });
@@ -1758,6 +1866,277 @@ app.get('/api/panels/me', ensureDatabaseReady, async (req, res) => {
   } catch (err) {
     console.error('[API Panels Me Error]', err);
     return res.status(500).json({ error: "خطا در دریافت وضعیت پنل کاربر." });
+  }
+});
+
+// Store Catalog & Myket Billing Verification Endpoints
+app.get('/api/store/products', ensureDatabaseReady, async (req, res) => {
+  const products = await loadStoreProductsNode();
+  return res.json({ success: true, products });
+});
+
+app.get('/api/store/user-entitlements', ensureDatabaseReady, async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] || req.query.userId;
+    if (!userId) return res.status(401).json({ error: "شناسه کاربر نامعتبر است." });
+    const { tier, multiplier } = await getUserActiveTierAndMultiplier(pool, userId);
+    const entRes = await pool.query(
+      `SELECT instant_unlock_credits, is_vip, total_purchased_toman
+       FROM public.user_entitlements WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
+    const row = entRes.rows[0];
+    return res.json({
+      success: true,
+      entitlements: {
+        instantUnlockCredits: Number(row?.instant_unlock_credits || 0),
+        isVip: tier === 'GOLD' || Boolean(row?.is_vip),
+        accountTier: tier,
+        multiplier,
+        totalPurchasedToman: Number(row?.total_purchased_toman || 0)
+      }
+    });
+  } catch (err) {
+    console.error('[Store Entitlements Error]', err);
+    return res.status(500).json({ error: "خطا در دریافت اطلاعات سطح کاربر." });
+  }
+});
+
+app.get('/api/store/purchases', ensureDatabaseReady, async (req, res) => {
+  try {
+    const userId = req.headers['x-user-id'] || req.query.userId;
+    if (!userId) return res.status(401).json({ error: "شناسه کاربر نامعتبر است." });
+    const rowsRes = await pool.query(
+      `SELECT p.purchase_id, p.user_id, p.product_id, p.amount, p.status, p.myket_order_id, p.units_granted, p.created_at,
+              sp.title AS product_title, sp.product_type AS product_type
+       FROM public.purchases p
+       LEFT JOIN public.store_products sp ON sp.id = p.product_id
+       WHERE p.user_id = $1
+       ORDER BY p.created_at DESC
+       LIMIT 50`,
+      [userId]
+    );
+    const purchases = (rowsRes.rows || []).map((r) => ({
+      purchaseId: r.purchase_id,
+      userId: r.user_id,
+      productId: r.product_id,
+      productTitle: r.product_title || 'محصول فروشگاه',
+      productType: r.product_type || (String(r.product_id || '').includes('upgrade') ? 'ACCOUNT_UPGRADE' : 'SQUARE_UNLOCK'),
+      amountToman: Number(r.amount || 0),
+      unitsGranted: Number(r.units_granted || 0),
+      orderId: r.myket_order_id || r.purchase_id,
+      status: r.status || 'SUCCESS',
+      createdAt: r.created_at
+    }));
+    return res.json({ success: true, purchases });
+  } catch (err) {
+    console.error('[Store Purchases Error]', err);
+    return res.status(500).json({ error: "خطا در دریافت سوابق خرید." });
+  }
+});
+
+app.post('/api/store/verify-purchase', ensureDatabaseReady, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const userId = String(req.headers['x-user-id'] || req.body?.userId || '').trim();
+    const requestedProductId = String(req.body?.productId || '').trim();
+    const purchaseToken = String(req.body?.purchaseToken || '').trim();
+    const purchaseDataRaw = String(req.body?.purchaseData || '').trim();
+    const signature = String(req.body?.signature || '').trim();
+    const orderId = String(req.body?.orderId || '').trim();
+
+    if (!userId) return res.status(401).json({ error: "شناسه کاربر نامعتبر است." });
+    if (!requestedProductId || !purchaseToken || !purchaseDataRaw || !signature) {
+      return res.status(400).json({ error: "اطلاعات و امضای دیجیتال خرید مایکت ناقص است." });
+    }
+    if (!verifyMyketSignatureNode(purchaseDataRaw, signature)) {
+      return res.status(403).json({ error: "امضای دیجیتال خرید مایکت معتبر نیست." });
+    }
+
+    let parsedPurchase = null;
+    try {
+      parsedPurchase = JSON.parse(purchaseDataRaw);
+    } catch (_) {
+      return res.status(400).json({ error: "داده خرید مایکت قابل پردازش نیست." });
+    }
+    const signedSku = String(parsedPurchase.productId || parsedPurchase.sku || '').trim();
+    const signedToken = String(parsedPurchase.purchaseToken || parsedPurchase.token || '').trim();
+    if (signedToken && signedToken !== purchaseToken) {
+      return res.status(400).json({ error: "توکن خرید با داده امضاشده مطابقت ندارد." });
+    }
+
+    const catalog = await loadStoreProductsNode();
+    const product = catalog.find((p) => p.id === requestedProductId || p.myketSku === requestedProductId);
+    if (!product) {
+      return res.status(404).json({ error: "محصول انتخاب‌شده در فروشگاه یافت نشد." });
+    }
+    if (signedSku && signedSku !== product.myketSku && signedSku !== product.id) {
+      return res.status(400).json({ error: "شناسه محصول خریداری‌شده با امضای مایکت مطابقت ندارد." });
+    }
+
+    const dupRes = await client.query(
+      `SELECT purchase_id FROM public.purchases WHERE purchase_token = $1 LIMIT 1`,
+      [purchaseToken]
+    );
+    if (dupRes.rows.length > 0) {
+      return res.status(409).json({ error: "این رسید خرید قبلاً ثبت و مصرف شده است." });
+    }
+
+    const { tier: currentTier, multiplier: currentMultiplier } = await getUserActiveTierAndMultiplier(client, userId);
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const purchaseId = 'PUR_' + crypto.randomBytes(6).toString('hex');
+    const effectiveOrderId = orderId || String(parsedPurchase.orderId || purchaseId);
+
+    let awardedPoints = 0;
+    let unlockedSquaresCount = 0;
+    let resultingTier = currentTier;
+    let resultingMultiplier = currentMultiplier;
+    let successMessage = '';
+
+    if (product.productType === 'ACCOUNT_UPGRADE') {
+      const targetIsGold = product.id === 'pkg_upgrade_gold' || product.myketSku === 'reqabat_upgrade_gold' || product.unitsGranted >= 6;
+      const targetTier = targetIsGold ? 'GOLD' : 'SILVER';
+      const targetPanel = targetIsGold ? 'gold' : 'silver';
+      const targetMult = targetIsGold ? 6 : 3;
+      const tierRank = { NORMAL: 1, SILVER: 2, GOLD: 3 };
+      if ((tierRank[currentTier] || 1) >= (tierRank[targetTier] || 1)) {
+        return res.status(409).json({ error: "شما هم‌اکنون این سطح عضویت یا سطح بالاتر را فعال دارید." });
+      }
+      resultingTier = targetTier;
+      resultingMultiplier = targetMult;
+
+      const queries = [
+        {
+          text: `UPDATE public.users SET account_tier = $1, panel_type = $2, multiplier = $3, is_vip = $4, updated_at = NOW() WHERE id = $5`,
+          params: [targetTier, targetPanel, targetMult, targetIsGold ? (client.isD1 ? 1 : true) : (client.isD1 ? 0 : false), userId]
+        },
+        {
+          text: `INSERT INTO public.user_entitlements (user_id, instant_unlock_credits, is_vip, total_purchased_toman, updated_at)
+                 VALUES ($1, 0, $2, $3, NOW())
+                 ON CONFLICT (user_id) DO UPDATE SET
+                   is_vip = CASE WHEN public.user_entitlements.is_vip = $4 OR $2 = $4 THEN $4 ELSE $5 END,
+                   total_purchased_toman = public.user_entitlements.total_purchased_toman + $3,
+                   updated_at = NOW()`,
+          params: [userId, targetIsGold ? (client.isD1 ? 1 : true) : (client.isD1 ? 0 : false), product.priceToman, client.isD1 ? 1 : true, client.isD1 ? 0 : false]
+        },
+        {
+          text: `INSERT INTO public.purchases (purchase_id, user_id, product_id, amount, status, purchase_token, myket_order_id, units_granted, verification_source, created_at)
+                 VALUES ($1, $2, $3, $4, 'SUCCESS', $5, $6, $7, 'MYKET_IAB', NOW())`,
+          params: [purchaseId, userId, product.id, product.priceToman, purchaseToken, effectiveOrderId, targetMult]
+        }
+      ];
+
+      if (client.isD1 && typeof client.batch === 'function') {
+        await client.batch(queries);
+      } else {
+        await client.query('BEGIN');
+        for (const q of queries) await client.query(q.text, q.params);
+        await client.query('COMMIT');
+      }
+
+      successMessage = targetIsGold
+        ? 'عضویت طلایی با موفقیت فعال شد! از این پس هر مربع با ضریب ۶ برابر محاسبه می‌شود.'
+        : 'عضویت نقره‌ای با موفقیت فعال شد! از این پس هر مربع با ضریب ۳ برابر محاسبه می‌شود.';
+    } else {
+      const units = Math.max(1, Number(product.unitsGranted || 50));
+      awardedPoints = units * currentMultiplier;
+
+      const cycle = await getOrCreateActiveCycle(userId);
+      const existingSq = await client.query(
+        `SELECT square_number FROM public.square_states WHERE user_id = $1 AND cycle_id = $2`,
+        [userId, cycle.cycleId]
+      );
+      const doneSet = new Set(existingSq.rows.map((r) => Number(r.square_number)));
+      const squaresToUnlock = [];
+      for (let sq = 1; sq <= 100 && squaresToUnlock.length < units; sq++) {
+        if (!doneSet.has(sq)) squaresToUnlock.push(sq);
+      }
+      unlockedSquaresCount = squaresToUnlock.length;
+
+      const queries = [];
+      for (const sqNum of squaresToUnlock) {
+        const stateKey = `${userId}:${cycle.cycleId}:${sqNum}`;
+        queries.push({
+          text: `INSERT INTO public.square_states (state_key, user_id, cycle_id, square_number, status, completed_at, created_at)
+                 VALUES ($1, $2, $3, $4, 'COMPLETED', $5, NOW())`,
+          params: [stateKey, userId, cycle.cycleId, sqNum, now]
+        });
+      }
+      queries.push({
+        text: `INSERT INTO public.user_scores (user_id, total_score, updated_at)
+               VALUES ($1, $2, NOW())
+               ON CONFLICT (user_id) DO UPDATE SET total_score = public.user_scores.total_score + $2, updated_at = NOW()`,
+        params: [userId, awardedPoints]
+      });
+      if (schemaInfo.userHasTotalScore) {
+        queries.push({
+          text: `UPDATE public.users SET total_score = COALESCE((SELECT total_score FROM public.user_scores WHERE user_id = $1), total_score), updated_at = NOW() WHERE id = $1`,
+          params: [userId]
+        });
+      }
+      queries.push({
+        text: `INSERT INTO public.user_entitlements (user_id, instant_unlock_credits, is_vip, total_purchased_toman, updated_at)
+               VALUES ($1, 0, $2, $3, NOW())
+               ON CONFLICT (user_id) DO UPDATE SET
+                 total_purchased_toman = public.user_entitlements.total_purchased_toman + $3,
+                 updated_at = NOW()`,
+        params: [userId, currentTier === 'GOLD' ? (client.isD1 ? 1 : true) : (client.isD1 ? 0 : false), product.priceToman]
+      });
+      queries.push({
+        text: `INSERT INTO public.purchases (purchase_id, user_id, product_id, amount, status, purchase_token, myket_order_id, units_granted, verification_source, created_at)
+               VALUES ($1, $2, $3, $4, 'SUCCESS', $5, $6, $7, 'MYKET_IAB', NOW())`,
+        params: [purchaseId, userId, product.id, product.priceToman, purchaseToken, effectiveOrderId, units]
+      });
+
+      if (client.isD1 && typeof client.batch === 'function') {
+        await client.batch(queries);
+      } else {
+        await client.query('BEGIN');
+        for (const q of queries) await client.query(q.text, q.params);
+        await client.query('COMMIT');
+      }
+
+      const tierName = currentTier === 'GOLD' ? 'طلایی' : (currentTier === 'SILVER' ? 'نقره‌ای' : 'عادی');
+      successMessage = `${product.title} فعال شد! با ضریب ${tierName} (${currentMultiplier}X)، ${awardedPoints} امتیاز به حساب شما افزوده شد.`;
+    }
+
+    const scoreRes = await client.query(
+      `SELECT total_score FROM public.user_scores WHERE user_id = $1 LIMIT 1`,
+      [userId]
+    );
+    const newTotalScore = scoreRes.rows.length > 0 ? Number(scoreRes.rows[0].total_score) : awardedPoints;
+
+    return res.json({
+      success: true,
+      purchase: {
+        purchaseId,
+        userId,
+        productId: product.id,
+        productTitle: product.title,
+        productType: product.productType,
+        amountToman: product.priceToman,
+        unitsGranted: product.productType === 'ACCOUNT_UPGRADE' ? resultingMultiplier : Number(product.unitsGranted),
+        orderId: effectiveOrderId,
+        status: 'SUCCESS',
+        createdAt: nowIso
+      },
+      accountTier: resultingTier,
+      panelType: resultingTier.toLowerCase(),
+      multiplier: resultingMultiplier,
+      awardedPoints,
+      unlockedSquaresCount,
+      newTotalScore,
+      message: successMessage
+    });
+  } catch (err) {
+    if (!client.isD1) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('[Store Verify Purchase Error]', err);
+    return res.status(500).json({ error: "خطا در تایید خرید فروشگاه." });
+  } finally {
+    client.release();
   }
 });
 

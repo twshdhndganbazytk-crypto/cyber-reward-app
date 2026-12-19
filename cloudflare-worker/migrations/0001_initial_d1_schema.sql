@@ -235,10 +235,10 @@ CREATE INDEX IF NOT EXISTS idx_store_products_active ON store_products(is_active
 
 INSERT OR IGNORE INTO store_products (id, title, description, product_type, units_granted, price_toman, myket_sku, badge, is_active, is_ready_in_myket, sort_order)
 VALUES
-  ('pkg_squares_50', 'بازگشایی ۵۰ مربع', 'بازگشایی آنی ۵۰ مربع مسابقه بدون نیاز به تماشای تبلیغات، همراه با ثبت مستقیم امتیازات در جدول رده‌بندی.', 'SQUARE_UNLOCK', 50, 55000, 'reqabat_unlock_50', 'محبوب', 1, 1, 1),
-  ('pkg_squares_100', 'بازگشایی ۱۰۰ مربع', 'تکمیل سریع ۱۰۰ مربع کامل روزانه با یک لمس و دریافت کامل امتیازات روز برای صعود به صدر جدول برندگان.', 'SQUARE_UNLOCK', 100, 100000, 'reqabat_unlock_100', 'به‌صرفه', 1, 1, 2),
-  ('pkg_upgrade_silver', 'ارتقای نقره‌ای', 'ارتقای سطح به نقره‌ای (Silver): امتیاز هر مربع از ۱ به ۳ امتیاز افزایش می‌یابد (ضریب ۳ برابری).', 'ACCOUNT_UPGRADE', 3, 70000, 'reqabat_upgrade_silver', 'نقره‌ای (۳X)', 1, 1, 3),
-  ('pkg_upgrade_gold', 'ارتقای طلایی', 'بالاترین سطح عضویت طلایی (Gold): امتیاز هر مربع به ۶ امتیاز افزایش می‌یابد (ضریب ۶ برابری ویژه).', 'ACCOUNT_UPGRADE', 6, 120000, 'reqabat_upgrade_gold', 'طلایی (۶X)', 1, 1, 4);
+  ('pkg_upgrade_silver', 'پنل نقره‌ای', 'ارتقای سطح به نقره‌ای (Silver): امتیاز هر مربع تبلیغ و هر مربع خریداری‌شده در پکیج‌ها برابر ۳ امتیاز محاسبه می‌شود.', 'ACCOUNT_UPGRADE', 3, 70000, 'reqabat_upgrade_silver', 'ضریب ۳X', 1, 1, 1),
+  ('pkg_upgrade_gold', 'پنل طلایی', 'بالاترین سطح عضویت طلایی (Gold): امتیاز هر مربع تبلیغ و هر مربع خریداری‌شده در پکیج‌ها برابر ۶ امتیاز محاسبه می‌شود.', 'ACCOUNT_UPGRADE', 6, 120000, 'reqabat_upgrade_gold', 'ضریب ۶X', 1, 1, 2),
+  ('pkg_squares_100', 'بازگشایی ۱۰۰ مربع و افزایش امتیاز', 'بازگشایی آنی ۱۰۰ مربع و افزایش مستقیم امتیاز طبق ضریب عضویت فعلی شما (عادی: ۱۰۰، نقره‌ای: ۳۰۰، طلایی: ۶۰۰ امتیاز).', 'SQUARE_UNLOCK', 100, 80000, 'reqabat_unlock_100', 'پرفروش', 1, 1, 3),
+  ('pkg_squares_50', 'بازگشایی ۵۰ مربع', 'بازگشایی آنی ۵۰ مربع و افزایش مستقیم امتیاز طبق ضریب عضویت فعلی شما (عادی: ۵۰، نقره‌ای: ۱۵۰، طلایی: ۳۰۰ امتیاز).', 'SQUARE_UNLOCK', 50, 45000, 'reqabat_unlock_50', 'به‌صرفه', 1, 1, 4);
 
 -- 15. User Entitlements
 CREATE TABLE IF NOT EXISTS user_entitlements (

@@ -55,10 +55,12 @@ data class MainUiState(
     val activePlayingSquare: Int? = null,
     // Celebratory reward dialog
     val awardedPointsModal: Int? = null,
-    // Membership panels
+    // Membership panels & Store (Myket IAB)
     val panels: List<org.json.JSONObject> = emptyList(),
     val userMembership: org.json.JSONObject? = null,
     val isMembershipLoading: Boolean = false,
+    val storeProducts: List<com.example.model.StoreProduct> = emptyList(),
+    val purchasingProductId: String? = null,
     // Active Competition
     val activeCompetition: com.example.model.CompetitionInfo? = null,
     // Active Home Announcement

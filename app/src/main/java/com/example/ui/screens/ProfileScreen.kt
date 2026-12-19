@@ -232,9 +232,10 @@ fun ProfileScreen(
                     contentPadding = PaddingValues(vertical = 4.dp)
                 ) {
                     ProfileMenuRow(
-                        title = "سطوح عضویت و ضریب امتیاز",
+                        title = "فروشگاه",
                         icon = Icons.Outlined.WorkspacePremium,
-                        onClick = onNavigateToMembership
+                        onClick = onNavigateToMembership,
+                        modifier = Modifier.testTag("btn_profile_store")
                     )
                     LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     ProfileMenuRow(

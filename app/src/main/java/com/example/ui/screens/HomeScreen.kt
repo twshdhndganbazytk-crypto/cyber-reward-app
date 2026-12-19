@@ -351,8 +351,8 @@ fun HomeScreen(
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
                 HomeMenuRow(
-                    title = "سطوح عضویت",
-                    subtitle = "مقایسه پنل پایه، نقره‌ای و طلایی",
+                    title = "فروشگاه",
+                    subtitle = "پنل نقره‌ای، طلایی و بازگشایی ۵۰ و ۱۰۰ مربع",
                     icon = Icons.Outlined.WorkspacePremium,
                     onClick = { onNavigate(AppScreen.MEMBERSHIP) },
                     modifier = Modifier.testTag("home_card_membership")
