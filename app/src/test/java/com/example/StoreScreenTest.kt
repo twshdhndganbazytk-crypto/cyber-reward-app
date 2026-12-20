@@ -142,11 +142,17 @@ class StoreScreenTest {
         composeRule.mainClock.advanceTimeBy(400L)
         composeRule.onNodeWithTag("drawer_content_silver").assertDoesNotExist()
 
+        // All 4 bold product board cards visible
+        composeRule.onNodeWithTag("store_card_silver").assertIsDisplayed()
+        composeRule.onNodeWithTag("store_card_gold").assertIsDisplayed()
+        composeRule.onNodeWithTag("store_card_unlock_100").assertIsDisplayed()
+        composeRule.onNodeWithTag("store_card_unlock_50").assertIsDisplayed()
+
         // Prices & NORMAL (1X) compact score badges
-        composeRule.onAllNodesWithText(formatTomanPersian(70_000L), substring = true).onFirst().assertExists()
-        composeRule.onAllNodesWithText(formatTomanPersian(120_000L), substring = true).onFirst().assertExists()
-        composeRule.onAllNodesWithText(formatTomanPersian(80_000L), substring = true).onFirst().assertExists()
-        composeRule.onAllNodesWithText(formatTomanPersian(45_000L), substring = true).onFirst().assertExists()
+        composeRule.onAllNodesWithText(com.example.ui.components.formatNumberPersian(70_000L), substring = true).onFirst().assertExists()
+        composeRule.onAllNodesWithText(com.example.ui.components.formatNumberPersian(120_000L), substring = true).onFirst().assertExists()
+        composeRule.onAllNodesWithText(com.example.ui.components.formatNumberPersian(80_000L), substring = true).onFirst().assertExists()
+        composeRule.onAllNodesWithText(com.example.ui.components.formatNumberPersian(45_000L), substring = true).onFirst().assertExists()
 
         composeRule.onNodeWithText("+۱۰۰ امتیاز").assertIsDisplayed()
         composeRule.onNodeWithText("+۵۰ امتیاز").assertIsDisplayed()
