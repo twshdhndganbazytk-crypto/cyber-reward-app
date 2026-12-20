@@ -761,6 +761,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     com.example.CompetitionReminderManager.onUserAuthenticated(getApplication())
+                    com.example.WelcomeNotificationHelper.showWelcomeNotification(
+                        context = getApplication(),
+                        firstName = user.firstName.ifBlank { cleanFirstName },
+                        lastName = user.lastName.ifBlank { cleanLastName },
+                        phoneNumber = user.phoneNumber.ifBlank { cleanPhone }
+                    )
                     preloadCachedHistories(user.id)
                     refreshData()
                 }
@@ -838,6 +844,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                     com.example.CompetitionReminderManager.onUserAuthenticated(getApplication())
+                    com.example.WelcomeNotificationHelper.showWelcomeNotification(
+                        context = getApplication(),
+                        firstName = user.firstName.ifBlank { state.firstName },
+                        lastName = user.lastName.ifBlank { state.lastName },
+                        phoneNumber = user.phoneNumber.ifBlank { state.phoneNumber }
+                    )
                     preloadCachedHistories(user.id)
                     refreshData()
                 }

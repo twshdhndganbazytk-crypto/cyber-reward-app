@@ -1,8 +1,24 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.StartOffsetType
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +41,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,15 +58,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.billing.MyketBillingManager
 import com.example.model.DailyCycle
 import com.example.model.StoreProduct
@@ -121,6 +154,11 @@ fun MembershipScreen(
         it.id == "pkg_squares_50" || it.myketSku == MyketBillingManager.SKU_SQUARES_50
     } ?: defaultUnlock50Product()
 
+    var silverExpanded by remember { mutableStateOf(false) }
+    var goldExpanded by remember { mutableStateOf(false) }
+    var unlock100Expanded by remember { mutableStateOf(false) }
+    var unlock50Expanded by remember { mutableStateOf(false) }
+
     BackHandler(enabled = onBack != null) {
         onBack?.invoke()
     }
@@ -129,7 +167,7 @@ fun MembershipScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             LuxuryTopBar(
                 title = "فروشگاه",
-                subtitle = "خرید مستقیم از درگاه مایکت",
+                subtitle = "درگاه پرداخت مایکت",
                 onBack = onBack,
                 backTestTag = "btn_store_back",
                 trailingContent = {
@@ -152,18 +190,25 @@ fun MembershipScreen(
                     .weight(1f)
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Active Tier & Live Multiplier Summary Card
+                // Red animated marquee warning at the very top
+                StoreWarningMarqueeBanner(
+                    text = "قبل از هر خرید توضیحات را مطالعه فرمایید",
+                    modifier = Modifier.widthIn(max = 600.dp)
+                )
+
+                // Compact active tier summary row
                 LuxuryCard(
                     borderColor = when (normalizedTier) {
                         "gold" -> GoldAccent
                         "silver" -> SilverAccent
                         else -> CharcoalBorder
                     },
-                    contentPadding = PaddingValues(14.dp)
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.widthIn(max = 600.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -183,21 +228,14 @@ fun MembershipScreen(
                                     "silver" -> SilverAccent
                                     else -> TextSecondary
                                 },
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "سطح فعلی: $activeTierTitle",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = WarmWhite
-                                )
-                                Text(
-                                    text = "هر مربع تبلیغ و خریداری‌شده = ${activeMultiplier.toPersianDigits()} امتیاز",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
-                                )
-                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "سطح فعلی: $activeTierTitle",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = WarmWhite
+                            )
                         }
 
                         LuxuryBadge(
@@ -229,14 +267,14 @@ fun MembershipScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(100.dp),
+                            .height(84.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         LuxuryLoadingState(message = "در حال دریافت محصولات فروشگاه…")
                     }
                 }
 
-                // Section 1: Membership Panels (Silver & Gold)
+                // Section 1: Membership Panels
                 LuxurySectionHeader(
                     title = "پنل‌های عضویت",
                     modifier = Modifier.widthIn(max = 600.dp)
@@ -245,78 +283,130 @@ fun MembershipScreen(
                 val isSilverActive = normalizedTier == "silver"
                 val isGoldActive = normalizedTier == "gold"
 
-                PanelCard(
+                StoreExpandableCard(
                     title = silverProduct.title,
-                    priceStr = formatTomanPersian(silverProduct.priceToman),
-                    multiplierStr = "ضریب ۳ برابری (۳ امتیاز هر مربع)",
-                    description = "با خرید پنل نقره‌ای، هم تبلیغ‌ها و هم پکیج‌های بازگشایی ۵۰ و ۱۰۰ مربع با ضریب ۳ محاسبه می‌شوند.",
+                    priceText = formatTomanPersian(silverProduct.priceToman),
+                    compactBadgeText = "ضریب ۳X • ۳ امتیاز هر مربع",
+                    compactBadgeTone = LuxuryBadgeTone.SILVER,
+                    icon = Icons.Rounded.Verified,
+                    accentColor = SilverAccent,
+                    isHighlight = false,
                     isCurrent = isSilverActive,
                     isDisabled = isSilverActive || isGoldActive || purchasingProductId != null,
                     isPurchasing = purchasingProductId == silverProduct.id,
                     buttonLabel = when {
                         isSilverActive -> "فعال است"
                         isGoldActive -> "سطح طلایی فعال است"
-                        else -> "خرید با مایکت • ${formatTomanPersian(silverProduct.priceToman)}"
+                        else -> "خرید با مایکت"
                     },
-                    accentColor = SilverAccent,
-                    icon = Icons.Rounded.Verified,
-                    isVipGold = false,
+                    drawerLabel = "توضیحات پنل نقره‌ای",
+                    isExpanded = silverExpanded,
+                    onToggleExpanded = { silverExpanded = !silverExpanded },
+                    descriptionLines = listOf(
+                        "با فعال‌سازی پنل نقره‌ای، هر مربع تبلیغ برابر ۳ امتیاز محاسبه می‌شود.",
+                        "پکیج‌های بازگشایی ۵۰ و ۱۰۰ مربع نیز دقیقاً با ضریب ۳ محاسبه می‌شوند (۵۰ مربع = ۱۵۰ امتیاز، ۱۰۰ مربع = ۳۰۰ امتیاز).",
+                        "پرداخت از طریق مایکت انجام شده و ارتقا بلافاصله پس از تایید فعال می‌شود."
+                    ),
                     buttonTestTag = "btn_buy_silver",
+                    drawerToggleTestTag = "drawer_toggle_silver",
+                    drawerContentTestTag = "drawer_content_silver",
                     onBuyClick = { onPurchaseProduct(silverProduct) }
                 )
 
-                PanelCard(
+                StoreExpandableCard(
                     title = goldProduct.title,
-                    priceStr = formatTomanPersian(goldProduct.priceToman),
-                    multiplierStr = "ضریب ۶ برابری (۶ امتیاز هر مربع)",
-                    description = "بالاترین ضریب امتیاز! هر مربع تبلیغ و هر مربع خریداری‌شده در پکیج‌های ۵۰ و ۱۰۰ مربع برابر با ۶ امتیاز است.",
+                    priceText = formatTomanPersian(goldProduct.priceToman),
+                    compactBadgeText = "ضریب ۶X • ۶ امتیاز هر مربع",
+                    compactBadgeTone = LuxuryBadgeTone.GOLD,
+                    icon = Icons.Rounded.WorkspacePremium,
+                    accentColor = GoldAccent,
+                    isHighlight = true,
                     isCurrent = isGoldActive,
                     isDisabled = isGoldActive || purchasingProductId != null,
                     isPurchasing = purchasingProductId == goldProduct.id,
-                    buttonLabel = if (isGoldActive) "فعال است" else "خرید با مایکت • ${formatTomanPersian(goldProduct.priceToman)}",
-                    accentColor = GoldAccent,
-                    icon = Icons.Rounded.WorkspacePremium,
-                    isVipGold = true,
+                    buttonLabel = if (isGoldActive) "فعال است" else "خرید با مایکت",
+                    drawerLabel = "توضیحات پنل طلایی",
+                    isExpanded = goldExpanded,
+                    onToggleExpanded = { goldExpanded = !goldExpanded },
+                    descriptionLines = listOf(
+                        "بالاترین سطح عضویت مسابقه با ضریب ۶ برابری برای هر مربع تبلیغ.",
+                        "پکیج‌های بازگشایی ۵۰ و ۱۰۰ مربع نیز با ضریب ۶ محاسبه می‌شوند (۵۰ مربع = ۳۰۰ امتیاز، ۱۰۰ مربع = ۶۰۰ امتیاز).",
+                        "پرداخت از طریق مایکت انجام شده و ارتقا بلافاصله پس از تایید فعال می‌شود."
+                    ),
                     buttonTestTag = "btn_buy_gold",
+                    drawerToggleTestTag = "drawer_toggle_gold",
+                    drawerContentTestTag = "drawer_content_gold",
                     onBuyClick = { onPurchaseProduct(goldProduct) }
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
-                // Section 2: Instant Square Unlock & Score Boost Packages
+                // Section 2: Square Unlock Packages
                 LuxurySectionHeader(
-                    title = "پکیج‌های بازگشایی مربع و افزایش امتیاز",
+                    title = "پکیج‌های بازگشایی مربع",
                     modifier = Modifier.widthIn(max = 600.dp)
                 )
 
-                UnlockPackageCard(
-                    product = unlock100Product,
-                    activeTierTitle = activeTierTitle,
-                    activeMultiplier = activeMultiplier,
+                val unlock100Pts = unlock100Product.unitsGranted * activeMultiplier
+                StoreExpandableCard(
+                    title = unlock100Product.title,
+                    priceText = formatTomanPersian(unlock100Product.priceToman),
+                    compactBadgeText = "+${unlock100Pts.toPersianDigits()} امتیاز",
+                    compactBadgeTone = LuxuryBadgeTone.GOLD,
                     icon = Icons.Rounded.AutoAwesome,
+                    accentColor = GoldAccent,
                     isHighlight = true,
-                    isPurchasing = purchasingProductId == unlock100Product.id,
+                    isCurrent = false,
                     isDisabled = purchasingProductId != null,
+                    isPurchasing = purchasingProductId == unlock100Product.id,
+                    buttonLabel = "خرید با مایکت",
+                    drawerLabel = "توضیحات بسته ۱۰۰ مربع",
+                    isExpanded = unlock100Expanded,
+                    onToggleExpanded = { unlock100Expanded = !unlock100Expanded },
+                    descriptionLines = listOf(
+                        "بازگشایی آنی تا ۱۰۰ مربع باقی‌مانده از چرخه امروز همراه با افزایش فوری امتیاز.",
+                        "امتیاز این بسته با سطح فعلی شما ($activeTierTitle • ${activeMultiplier.toPersianDigits()}X): +${unlock100Pts.toPersianDigits()} امتیاز.",
+                        "مقایسه سطوح: عادی +۱۰۰ • نقره‌ای +۳۰۰ • طلایی +۶۰۰ امتیاز.",
+                        "این پکیج مصرفی است و در صورت تمایل قابل خرید مجدد است."
+                    ),
                     buttonTestTag = "btn_buy_unlock_100",
+                    drawerToggleTestTag = "drawer_toggle_unlock_100",
+                    drawerContentTestTag = "drawer_content_unlock_100",
                     onBuyClick = { onPurchaseProduct(unlock100Product) }
                 )
 
-                UnlockPackageCard(
-                    product = unlock50Product,
-                    activeTierTitle = activeTierTitle,
-                    activeMultiplier = activeMultiplier,
+                val unlock50Pts = unlock50Product.unitsGranted * activeMultiplier
+                StoreExpandableCard(
+                    title = unlock50Product.title,
+                    priceText = formatTomanPersian(unlock50Product.priceToman),
+                    compactBadgeText = "+${unlock50Pts.toPersianDigits()} امتیاز",
+                    compactBadgeTone = LuxuryBadgeTone.SUCCESS,
                     icon = Icons.Rounded.Bolt,
+                    accentColor = SuccessGreen,
                     isHighlight = false,
-                    isPurchasing = purchasingProductId == unlock50Product.id,
+                    isCurrent = false,
                     isDisabled = purchasingProductId != null,
+                    isPurchasing = purchasingProductId == unlock50Product.id,
+                    buttonLabel = "خرید با مایکت",
+                    drawerLabel = "توضیحات بسته ۵۰ مربع",
+                    isExpanded = unlock50Expanded,
+                    onToggleExpanded = { unlock50Expanded = !unlock50Expanded },
+                    descriptionLines = listOf(
+                        "بازگشایی آنی تا ۵۰ مربع باقی‌مانده از چرخه امروز همراه با افزایش فوری امتیاز.",
+                        "امتیاز این بسته با سطح فعلی شما ($activeTierTitle • ${activeMultiplier.toPersianDigits()}X): +${unlock50Pts.toPersianDigits()} امتیاز.",
+                        "مقایسه سطوح: عادی +۵۰ • نقره‌ای +۱۵۰ • طلایی +۳۰۰ امتیاز.",
+                        "این پکیج مصرفی است و در صورت تمایل قابل خرید مجدد است."
+                    ),
                     buttonTestTag = "btn_buy_unlock_50",
+                    drawerToggleTestTag = "drawer_toggle_unlock_50",
+                    drawerContentTestTag = "drawer_content_unlock_50",
                     onBuyClick = { onPurchaseProduct(unlock50Product) }
                 )
 
-                // Myket Security Footer
+                // Compact Myket Security Footer
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = DarkGraySurface.copy(alpha = 0.7f),
+                    color = DarkGraySurface.copy(alpha = 0.65f),
                     border = BorderStroke(1.dp, CharcoalBorder),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -325,7 +415,7 @@ fun MembershipScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -333,11 +423,11 @@ fun MembershipScreen(
                             imageVector = Icons.Rounded.ShoppingBag,
                             contentDescription = null,
                             tint = GoldLight,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "پرداخت امن و تایید آنی از طریق درگاه پرداخت مایکت",
+                            text = "پرداخت امن و تایید آنی از درگاه مایکت",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                             textAlign = TextAlign.Center
@@ -352,28 +442,126 @@ fun MembershipScreen(
 }
 
 @Composable
-fun PanelCard(
-    title: String,
-    priceStr: String,
-    multiplierStr: String,
-    description: String,
-    isCurrent: Boolean,
-    isDisabled: Boolean = isCurrent,
-    isPurchasing: Boolean = false,
-    buttonLabel: String = "خرید با مایکت",
-    accentColor: Color,
-    icon: ImageVector = Icons.Rounded.Star,
-    isVipGold: Boolean,
-    buttonTestTag: String = "btn_buy_panel",
-    onBuyClick: () -> Unit = {}
+private fun StoreWarningMarqueeBanner(
+    text: String,
+    modifier: Modifier = Modifier
 ) {
-    val borderColor = when {
-        isCurrent -> accentColor
-        isVipGold -> LuxuryBorderStrong
-        else -> CharcoalBorder
+    var containerWidthPx by remember { mutableIntStateOf(0) }
+    var textWidthPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
+    val durationMs = remember(containerWidthPx, textWidthPx, density) {
+        val totalDp = (containerWidthPx + textWidthPx) / density
+        (totalDp / 22f * 1000f).toInt().coerceIn(10000, 40000)
     }
+    val infiniteTransition = rememberInfiniteTransition(label = "store_warning_marquee")
+    val progressState = infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+            initialStartOffset = StartOffset(durationMs / 3, StartOffsetType.FastForward)
+        ),
+        label = "store_warning_progress"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.3.dp, Color(0xFFFCA5A5).copy(alpha = 0.85f)),
+        shadowElevation = 4.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("store_warning_marquee_banner")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF991B1B), Color(0xFFDC2626), Color(0xFFB91C1C))
+                    )
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = "هشدار خرید",
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clipToBounds()
+                        .onSizeChanged { containerWidthPx = it.width },
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            val startX = -textWidthPx.toFloat()
+                            val endX = containerWidthPx.toFloat()
+                            translationX = if (containerWidthPx > 0 && textWidthPx > 0) {
+                                startX + (endX - startX) * progressState.value
+                            } else {
+                                0f
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .onSizeChanged { textWidthPx = it.width }
+                                .testTag("store_warning_marquee_text")
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoreExpandableCard(
+    title: String,
+    priceText: String,
+    compactBadgeText: String,
+    compactBadgeTone: LuxuryBadgeTone,
+    icon: ImageVector,
+    accentColor: Color,
+    isHighlight: Boolean,
+    isCurrent: Boolean,
+    isDisabled: Boolean,
+    isPurchasing: Boolean,
+    buttonLabel: String,
+    drawerLabel: String,
+    isExpanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    descriptionLines: List<String>,
+    buttonTestTag: String,
+    drawerToggleTestTag: String,
+    drawerContentTestTag: String,
+    onBuyClick: () -> Unit
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.75f),
+        label = "drawer_chevron_rotation"
+    )
 
     val cardContent: @Composable () -> Unit = {
+        // Row 1: Title + Icon | Price badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -386,17 +574,17 @@ fun PanelCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isVipGold) GoldLight else accentColor,
+                    tint = if (isHighlight) GoldLight else accentColor,
                     modifier = Modifier.size(22.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isVipGold) GoldLight else WarmWhite
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (isHighlight) GoldLight else WarmWhite
                 )
                 if (isCurrent) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     LuxuryBadge(
                         text = "فعال",
                         icon = Icons.Rounded.CheckCircle,
@@ -404,231 +592,169 @@ fun PanelCard(
                     )
                 }
             }
-
             Spacer(modifier = Modifier.width(8.dp))
-
             LuxuryBadge(
-                text = priceStr,
+                text = priceText,
                 tone = when {
-                    isVipGold -> LuxuryBadgeTone.GOLD
+                    isHighlight -> LuxuryBadgeTone.GOLD
                     accentColor == SilverAccent -> LuxuryBadgeTone.SILVER
+                    accentColor == SuccessGreen -> LuxuryBadgeTone.SUCCESS
                     else -> LuxuryBadgeTone.NEUTRAL
                 }
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        LuxuryHairlineDivider(useGoldAccent = isVipGold)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Text(
-            text = multiplierStr,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = WarmWhite
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Button(
-            onClick = onBuyClick,
-            enabled = !isDisabled && !isPurchasing,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isVipGold) GoldAccent else SilverAccent,
-                contentColor = ObsidianBlack,
-                disabledContainerColor = DarkGraySurface,
-                disabledContentColor = TextSecondary
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag(buttonTestTag)
-        ) {
-            if (isPurchasing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = ObsidianBlack
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("در حال اتصال به مایکت…", fontWeight = FontWeight.Bold)
-            } else {
-                Text(
-                    text = buttonLabel,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        }
-    }
-
-    if (isVipGold) {
-        LuxuryHighlightCard(contentPadding = PaddingValues(18.dp)) {
-            cardContent()
-        }
-    } else {
-        LuxuryCard(
-            borderColor = borderColor,
-            contentPadding = PaddingValues(18.dp)
-        ) {
-            cardContent()
-        }
-    }
-}
-
-@Composable
-private fun UnlockPackageCard(
-    product: StoreProduct,
-    activeTierTitle: String,
-    activeMultiplier: Int,
-    icon: ImageVector,
-    isHighlight: Boolean,
-    isPurchasing: Boolean,
-    isDisabled: Boolean,
-    buttonTestTag: String,
-    onBuyClick: () -> Unit
-) {
-    val units = product.unitsGranted
-    val pointsForCurrentTier = units * activeMultiplier
-    val silverPts = units * 3
-    val goldPts = units * 6
-
-    val content: @Composable () -> Unit = {
+        // Row 2: Single clean highlight badge + compact Buy button side by side
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (isHighlight) GoldLight else SuccessGreen,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = product.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = WarmWhite
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
             LuxuryBadge(
-                text = formatTomanPersian(product.priceToman),
-                tone = if (isHighlight) LuxuryBadgeTone.GOLD else LuxuryBadgeTone.SUCCESS
+                text = compactBadgeText,
+                tone = compactBadgeTone
             )
-        }
 
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-        // Live multiplier calculation box
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = ObsidianBlack.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, if (isHighlight) LuxuryBorderStrong else CharcoalBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.GridView,
-                            contentDescription = null,
-                            tint = GoldLight,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "امتیاز با سطح $activeTierTitle (${activeMultiplier.toPersianDigits()}X):",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WarmWhite
-                        )
-                    }
-                    Text(
-                        text = "+${pointsForCurrentTier.toPersianDigits()} امتیاز",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = GoldLight
-                    )
-                }
-                Text(
-                    text = "عادی: +${units.toPersianDigits()} • نقره‌ای: +${silverPts.toPersianDigits()} • طلایی: +${goldPts.toPersianDigits()} امتیاز",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .background(
-                    brush = if (isHighlight) GoldGradientBrush else Brush.horizontalGradient(
-                        listOf(SuccessGreen.copy(alpha = 0.85f), GoldAccent.copy(alpha = 0.85f))
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                )
-        ) {
             Button(
                 onClick = onBuyClick,
                 enabled = !isDisabled && !isPurchasing,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
+                    containerColor = when {
+                        isHighlight -> GoldAccent
+                        accentColor == SuccessGreen -> SuccessGreen
+                        else -> SilverAccent
+                    },
                     contentColor = ObsidianBlack,
-                    disabledContainerColor = DarkGraySurface.copy(alpha = 0.85f),
+                    disabledContainerColor = DarkGraySurface,
                     disabledContentColor = TextSecondary
                 ),
-                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
                 modifier = Modifier
-                    .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .testTag(buttonTestTag)
             ) {
                 if (isPurchasing) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
                         color = ObsidianBlack
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("در حال اتصال به مایکت…", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "اتصال…",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
                 } else {
                     Text(
-                        text = "خرید با مایکت • ${formatTomanPersian(product.priceToman)}",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
+                        text = buttonLabel,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        maxLines = 1
                     )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        LuxuryHairlineDivider(useGoldAccent = isHighlight)
+
+        // Drawer Toggle Bar (>= 48.dp touch target)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onToggleExpanded)
+                .padding(horizontal = 4.dp, vertical = 8.dp)
+                .testTag(drawerToggleTestTag),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = if (isExpanded) GoldLight else TextSecondary,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = drawerLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (isExpanded) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = if (isExpanded) GoldLight else TextSecondary
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = if (isExpanded) "بستن توضیحات" else "باز کردن توضیحات",
+                tint = if (isExpanded) GoldLight else TextSecondary,
+                modifier = Modifier
+                    .size(22.dp)
+                    .rotate(chevronRotation)
+            )
+        }
+
+        // Collapsible Drawer Body
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(animationSpec = spring(stiffness = 420f, dampingRatio = 0.85f)) + fadeIn(),
+            exit = shrinkVertically(animationSpec = tween(durationMillis = 180)) + fadeOut()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = ObsidianBlack.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, if (isHighlight) LuxuryBorderStrong else CharcoalBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .testTag(drawerContentTestTag)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    descriptionLines.forEach { line ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "•",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (isHighlight) GoldLight else accentColor,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WarmWhite.copy(alpha = 0.92f)
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 
     if (isHighlight) {
-        LuxuryHighlightCard(contentPadding = PaddingValues(18.dp)) { content() }
+        LuxuryHighlightCard(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.widthIn(max = 600.dp)
+        ) { cardContent() }
     } else {
-        LuxuryCard(borderColor = CharcoalBorder, contentPadding = PaddingValues(18.dp)) { content() }
+        LuxuryCard(
+            borderColor = if (isCurrent) accentColor else CharcoalBorder,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.widthIn(max = 600.dp)
+        ) { cardContent() }
     }
 }
 

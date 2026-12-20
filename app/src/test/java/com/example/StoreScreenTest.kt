@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.example.billing.MyketBillingManager
 import com.example.model.StoreProduct
@@ -25,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = TestApplication::class)
+@Config(sdk = [34], application = TestApplication::class, qualifiers = "w412dp-h1600dp-xxhdpi")
 class StoreScreenTest {
 
     @get:Rule
@@ -87,9 +86,10 @@ class StoreScreenTest {
     )
 
     @Test
-    fun `store shows title, all four Myket items, prices, and fires purchase callbacks`() {
+    fun `store shows red warning marquee, collapsed drawers by default, and fires purchase callbacks`() {
         val clickedSkus = mutableListOf<String>()
 
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             MyApplicationTheme {
                 MembershipScreen(
@@ -109,20 +109,47 @@ class StoreScreenTest {
                 )
             }
         }
-        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(300L)
 
         // Renamed from "سطوح عضویت" to "فروشگاه"
         composeRule.onNodeWithText("فروشگاه").assertIsDisplayed()
         composeRule.onNodeWithText("سطوح عضویت").assertDoesNotExist()
 
-        // Prices & NORMAL (1X) live preview
+        // Red animated warning marquee at the very top
+        composeRule.onNodeWithTag("store_warning_marquee_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("store_warning_marquee_text").assertExists()
+
+        // All 4 drawers start collapsed to keep the store uncluttered
+        val drawerPairs = listOf(
+            "drawer_toggle_silver" to "drawer_content_silver",
+            "drawer_toggle_gold" to "drawer_content_gold",
+            "drawer_toggle_unlock_100" to "drawer_content_unlock_100",
+            "drawer_toggle_unlock_50" to "drawer_content_unlock_50"
+        )
+        drawerPairs.forEach { (_, contentTag) ->
+            composeRule.onNodeWithTag(contentTag).assertDoesNotExist()
+        }
+
+        // Expanding and collapsing a drawer works smoothly and meets 48dp touch target
+        composeRule.onNodeWithTag("drawer_toggle_silver")
+            .assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.mainClock.advanceTimeBy(400L)
+        composeRule.onNodeWithTag("drawer_content_silver").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("drawer_toggle_silver").performClick()
+        composeRule.mainClock.advanceTimeBy(400L)
+        composeRule.onNodeWithTag("drawer_content_silver").assertDoesNotExist()
+
+        // Prices & NORMAL (1X) compact score badges
         composeRule.onAllNodesWithText(formatTomanPersian(70_000L), substring = true).onFirst().assertExists()
         composeRule.onAllNodesWithText(formatTomanPersian(120_000L), substring = true).onFirst().assertExists()
         composeRule.onAllNodesWithText(formatTomanPersian(80_000L), substring = true).onFirst().assertExists()
         composeRule.onAllNodesWithText(formatTomanPersian(45_000L), substring = true).onFirst().assertExists()
 
-        composeRule.onNodeWithText("+۱۰۰ امتیاز").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("+۵۰ امتیاز").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("+۱۰۰ امتیاز").assertIsDisplayed()
+        composeRule.onNodeWithText("+۵۰ امتیاز").assertIsDisplayed()
 
         // Verify >= 48dp touch targets and click callbacks for all 4 Myket buttons
         val tagsAndSkus = listOf(
@@ -133,7 +160,6 @@ class StoreScreenTest {
         )
         tagsAndSkus.forEach { (tag, _) ->
             composeRule.onNodeWithTag(tag)
-                .performScrollTo()
                 .assertIsDisplayed()
                 .assertIsEnabled()
                 .assertHeightIsAtLeast(48.dp)
@@ -144,7 +170,8 @@ class StoreScreenTest {
     }
 
     @Test
-    fun `store displays 3X multiplied unlock points for silver tier`() {
+    fun `store displays 3X multiplied unlock points for silver tier and expandable breakdown`() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             MyApplicationTheme {
                 MembershipScreen(
@@ -162,16 +189,22 @@ class StoreScreenTest {
                 )
             }
         }
-        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(300L)
 
-        composeRule.onNodeWithTag("btn_buy_silver").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag("btn_buy_gold").performScrollTo().assertIsEnabled()
-        composeRule.onNodeWithText("+۳۰۰ امتیاز").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("+۱۵۰ امتیاز").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_buy_silver").assertIsNotEnabled()
+        composeRule.onNodeWithTag("btn_buy_gold").assertIsEnabled()
+        composeRule.onNodeWithText("+۳۰۰ امتیاز").assertIsDisplayed()
+        composeRule.onNodeWithText("+۱۵۰ امتیاز").assertIsDisplayed()
+
+        // Open 100-square drawer and check breakdown
+        composeRule.onNodeWithTag("drawer_toggle_unlock_100").performClick()
+        composeRule.mainClock.advanceTimeBy(400L)
+        composeRule.onNodeWithTag("drawer_content_unlock_100").assertIsDisplayed()
     }
 
     @Test
     fun `store displays 6X multiplied unlock points for gold tier`() {
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             MyApplicationTheme {
                 MembershipScreen(
@@ -189,11 +222,11 @@ class StoreScreenTest {
                 )
             }
         }
-        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(300L)
 
-        composeRule.onNodeWithTag("btn_buy_silver").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag("btn_buy_gold").performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithText("+۶۰۰ امتیاز").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("+۳۰۰ امتیاز").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_buy_silver").assertIsNotEnabled()
+        composeRule.onNodeWithTag("btn_buy_gold").assertIsNotEnabled()
+        composeRule.onNodeWithText("+۶۰۰ امتیاز").assertIsDisplayed()
+        composeRule.onNodeWithText("+۳۰۰ امتیاز").assertIsDisplayed()
     }
 }
