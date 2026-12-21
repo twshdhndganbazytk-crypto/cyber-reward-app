@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,19 +27,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WorkspacePremium
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,13 +78,13 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onNavigateToSupport: () -> Unit = {},
     onNavigateToMembership: () -> Unit = {},
+    onNavigateToGuide: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     isTestAdsEnabled: Boolean = false,
     onToggleTestAds: (Boolean) -> Unit = {},
-    onToggleNotifications: (Boolean) -> Unit
+    onToggleNotifications: (Boolean) -> Unit = {}
 ) {
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showRules by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     BackHandler(enabled = onBack != null) {
@@ -214,13 +208,24 @@ fun ProfileScreen(
                         }
 
                         if (activeCompetition != null) {
+                            val cleanTitle = remember(activeCompetition.title) {
+                                activeCompetition.title
+                                    .replace(Regex("\\s*\\([^)]*\\)\\s*"), " ")
+                                    .trim()
+                            }
+                            val periodLabel = if (cleanTitle.isNotBlank()) {
+                                "دوره ${activeCompetition.competitionNumber.toPersianDigits()} • $cleanTitle"
+                            } else {
+                                "دوره ${activeCompetition.competitionNumber.toPersianDigits()}"
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "دوره ${activeCompetition.competitionNumber.toPersianDigits()} • ${activeCompetition.title}",
+                                text = periodLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("profile_competition_label")
                             )
                         }
                     }
@@ -245,95 +250,12 @@ fun ProfileScreen(
                         modifier = Modifier.testTag("btn_profile_support")
                     )
                     LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Notifications Toggle
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .clickable { onToggleNotifications(!user.notificationsEnabled) }
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Notifications,
-                                contentDescription = null,
-                                tint = GoldLight,
-                                modifier = Modifier.size(21.dp)
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = "دریافت اعلان‌ها و یادآورها",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = WarmWhite
-                            )
-                        }
-                        Switch(
-                            checked = user.notificationsEnabled,
-                            onCheckedChange = onToggleNotifications,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = ObsidianBlack,
-                                checkedTrackColor = GoldAccent,
-                                uncheckedThumbColor = TextSecondary,
-                                uncheckedTrackColor = DarkGraySurface
-                            )
-                        )
-                    }
-
-                    LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Collapsible Rules Row (collapsed by default to keep screen calm)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .clickable { showRules = !showRules }
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = GoldLight,
-                                modifier = Modifier.size(21.dp)
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = "راهنما و قوانین باشگاه",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = WarmWhite
-                            )
-                        }
-                        Icon(
-                            imageVector = if (showRules) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = if (showRules) "بستن" else "باز کردن",
-                            tint = TextMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    AnimatedVisibility(visible = showRules) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 18.dp, end = 18.dp, bottom = 16.dp)
-                        ) {
-                            Text(
-                                text = "• با مشاهده کامل هر مربع، امتیاز آن بر اساس ضریب سطح عضویت شما ثبت می‌شود.\n" +
-                                    "• برندگان هر دوره بر پایه رتبه‌بندی پایانی انتخاب شده و بدون کسر امتیاز هدیه دریافت می‌کنند.\n" +
-                                    "• خرید بسته‌ها فقط از طریق درگاه امن مایکت انجام می‌شود.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
-                    }
+                    ProfileMenuRow(
+                        title = "راهنما و قوانین باشگاه",
+                        icon = Icons.Outlined.Info,
+                        onClick = onNavigateToGuide,
+                        modifier = Modifier.testTag("btn_profile_guide")
+                    )
                 }
 
                 // 3. Logout Action

@@ -260,6 +260,7 @@ class MainActivity : ComponentActivity() {
                                                 onLogout = { viewModel.logout() },
                                                 onNavigateToSupport = { viewModel.navigateTo(AppScreen.SUPPORT) },
                                                 onNavigateToMembership = { viewModel.navigateTo(AppScreen.MEMBERSHIP) },
+                                                onNavigateToGuide = { viewModel.navigateTo(AppScreen.GUIDE) },
                                                 onBack = { viewModel.navigateTo(AppScreen.HOME) },
                                                 isTestAdsEnabled = uiState.isTestAdsEnabled,
                                                 onToggleTestAds = { enabled -> viewModel.toggleTestAds(enabled) },
@@ -290,6 +291,11 @@ class MainActivity : ComponentActivity() {
                                     AppScreen.SUPPORT -> {
                                         SupportScreen(
                                             onBackToHome = { viewModel.navigateTo(AppScreen.PROFILE) }
+                                        )
+                                    }
+                                    AppScreen.GUIDE -> {
+                                        AppGuideScreen(
+                                            onBack = { viewModel.navigateTo(AppScreen.PROFILE) }
                                         )
                                     }
                                 }

@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,18 +76,22 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.billing.MyketBillingManager
 import com.example.model.DailyCycle
 import com.example.model.StoreProduct
@@ -364,6 +369,7 @@ fun MembershipScreen(
                     priceAmount = silverProduct.priceToman,
                     metricChipText = "ضریب ۳X • ۳ امتیاز هر مربع",
                     icon = Icons.Rounded.Verified,
+                    iconDrawableRes = R.drawable.ic_medal_silver,
                     boardStyle = StoreBoardStyle.SILVER,
                     isCurrent = isSilverActive,
                     isDisabled = isSilverActive || isGoldActive || purchasingProductId != null,
@@ -393,6 +399,7 @@ fun MembershipScreen(
                     priceAmount = goldProduct.priceToman,
                     metricChipText = "ضریب ۶X • ۶ امتیاز هر مربع",
                     icon = Icons.Rounded.WorkspacePremium,
+                    iconDrawableRes = R.drawable.ic_medal_gold,
                     boardStyle = StoreBoardStyle.GOLD,
                     isCurrent = isGoldActive,
                     isDisabled = isGoldActive || purchasingProductId != null,
@@ -429,6 +436,9 @@ fun MembershipScreen(
                     priceAmount = unlock100Product.priceToman,
                     metricChipText = "+${unlock100Pts.toPersianDigits()} امتیاز",
                     icon = Icons.Rounded.AutoAwesome,
+                    iconDrawableRes = R.drawable.ic_unlock_bolt,
+                    iconDrawableTint = StoreEmeraldLight,
+                    iconTestTagSuffix = "bolt",
                     boardStyle = StoreBoardStyle.EMERALD,
                     isCurrent = false,
                     isDisabled = purchasingProductId != null,
@@ -456,6 +466,9 @@ fun MembershipScreen(
                     priceAmount = unlock50Product.priceToman,
                     metricChipText = "+${unlock50Pts.toPersianDigits()} امتیاز",
                     icon = Icons.Rounded.Bolt,
+                    iconDrawableRes = R.drawable.ic_unlock_bolt,
+                    iconDrawableTint = StoreEmeraldLight,
+                    iconTestTagSuffix = "bolt",
                     boardStyle = StoreBoardStyle.EMERALD,
                     isCurrent = false,
                     isDisabled = purchasingProductId != null,
@@ -661,6 +674,9 @@ private fun StoreBoldBoardCard(
     priceAmount: Long,
     metricChipText: String,
     icon: ImageVector,
+    iconDrawableRes: Int? = null,
+    iconDrawableTint: Color? = null,
+    iconTestTagSuffix: String = "medal",
     boardStyle: StoreBoardStyle,
     isCurrent: Boolean,
     isDisabled: Boolean,
@@ -705,26 +721,38 @@ private fun StoreBoldBoardCard(
                 .fillMaxWidth()
                 .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)
         ) {
-            // Top Row: Icon Badge + (Title + Metric Chip) | Bold Price Board
+            // Top Row: Icon/Medal Badge + (Title + Metric Chip) | Bold Price Board
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Luminous icon square
+                // Luminous icon / medal square
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(palette.iconBoxBg)
                         .border(1.dp, palette.chipBorder, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(25.dp)
-                    )
+                    if (iconDrawableRes != null) {
+                        Image(
+                            painter = painterResource(id = iconDrawableRes),
+                            contentDescription = title,
+                            contentScale = ContentScale.Fit,
+                            colorFilter = iconDrawableTint?.let { ColorFilter.tint(it) },
+                            modifier = Modifier
+                                .size(if (iconDrawableTint != null) 34.dp else 42.dp)
+                                .testTag("${cardTestTag}_$iconTestTagSuffix")
+                        )
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))

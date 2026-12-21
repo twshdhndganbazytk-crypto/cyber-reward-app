@@ -15,7 +15,8 @@ enum class AppScreen {
     PRIZES,
     PROFILE,
     MEMBERSHIP,
-    SUPPORT
+    SUPPORT,
+    GUIDE
 }
 
 enum class AuthMode {
