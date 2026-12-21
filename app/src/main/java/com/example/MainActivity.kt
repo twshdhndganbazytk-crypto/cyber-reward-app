@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.PromoBannerUrlValidator
-import com.example.model.SquareStatus
 import com.example.ui.components.AppBottomNavigation
 import com.example.ui.components.ExperienceFeedbackDialog
 import com.example.ui.components.FeedbackTone
@@ -146,40 +145,6 @@ class MainActivity : ComponentActivity() {
                                             onDismissMessage = { viewModel.clearAuthMessages() }
                                         )
                                     }
-                                    AppScreen.HOME -> {
-                                        uiState.currentUser?.let { user ->
-                                            val currentUserRank = uiState.leaderboard
-                                                .firstOrNull { it.isCurrentUser || it.userId == user.id }
-                                                ?.rank
-                                            val completedToday = uiState.squares.count {
-                                                it.status == SquareStatus.COMPLETED || it.status == SquareStatus.PENDING_SYNC
-                                            }
-                                            HomeScreen(
-                                                user = user,
-                                                cycle = uiState.dailyCycle,
-                                                competition = uiState.activeCompetition,
-                                                announcement = uiState.activeAnnouncement,
-                                                promoAdBanners = uiState.promoAdBanners,
-                                                promoAdBannersClockOffsetMs = uiState.promoAdBannersClockOffsetMs,
-                                                userRank = currentUserRank,
-                                                completedSquaresToday = completedToday,
-                                                pendingSyncCount = uiState.pendingSyncCount,
-                                                onPromoBannerVisible = { bannerId ->
-                                                    viewModel.onPromoBannerVisible(bannerId, "home")
-                                                },
-                                                onPromoBannerClick = { banner ->
-                                                    viewModel.onPromoBannerClick(banner, "home") { safeUrl, linkMode ->
-                                                        if (linkMode == "internal") {
-                                                            inAppBrowserUrl = safeUrl
-                                                        } else {
-                                                            openExternalSafeUrl(safeUrl)
-                                                        }
-                                                    }
-                                                },
-                                                onNavigate = { target -> viewModel.navigateTo(target) }
-                                            )
-                                        }
-                                    }
                                     AppScreen.SQUARES -> {
                                         SquaresScreen(
                                             squares = uiState.squares,
@@ -192,7 +157,7 @@ class MainActivity : ComponentActivity() {
                                             isSubmittingPendingBatch = uiState.isSubmittingPendingBatch,
                                             infoMessage = uiState.infoMessage,
                                             onSubmitPendingSquares = { viewModel.submitPendingSquares() },
-                                            onBack = { viewModel.navigateTo(AppScreen.HOME) },
+                                            onBack = null,
                                             onPromoBannerVisible = { bannerId ->
                                                 viewModel.onPromoBannerVisible(bannerId, "squares")
                                             },
@@ -228,14 +193,14 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             onRefresh = { viewModel.loadLeaderboard() },
-                                            onBack = { viewModel.navigateTo(AppScreen.HOME) }
+                                            onBack = { viewModel.navigateTo(AppScreen.SQUARES) }
                                         )
                                     }
                                     AppScreen.PRIZES -> {
                                         PrizesScreen(
                                             viewModel = viewModel,
                                             uiState = uiState,
-                                            onBack = { viewModel.navigateTo(AppScreen.HOME) }
+                                            onBack = { viewModel.navigateTo(AppScreen.SQUARES) }
                                         )
                                     }
                                     AppScreen.PROFILE -> {
@@ -261,7 +226,7 @@ class MainActivity : ComponentActivity() {
                                                 onNavigateToSupport = { viewModel.navigateTo(AppScreen.SUPPORT) },
                                                 onNavigateToMembership = { viewModel.navigateTo(AppScreen.MEMBERSHIP) },
                                                 onNavigateToGuide = { viewModel.navigateTo(AppScreen.GUIDE) },
-                                                onBack = { viewModel.navigateTo(AppScreen.HOME) },
+                                                onBack = { viewModel.navigateTo(AppScreen.SQUARES) },
                                                 isTestAdsEnabled = uiState.isTestAdsEnabled,
                                                 onToggleTestAds = { enabled -> viewModel.toggleTestAds(enabled) },
                                                 onToggleNotifications = { enabled -> viewModel.toggleNotificationPreference(enabled) }
@@ -278,7 +243,7 @@ class MainActivity : ComponentActivity() {
                                             infoMessage = uiState.infoMessage,
                                             onRefresh = { viewModel.loadMembershipData() },
                                             onDismissMessage = { viewModel.clearMessages() },
-                                            onBack = { viewModel.navigateTo(AppScreen.HOME) },
+                                            onBack = { viewModel.navigateTo(AppScreen.SQUARES) },
                                             storeProducts = uiState.storeProducts,
                                             purchasingProductId = uiState.purchasingProductId,
                                             userPanelType = uiState.currentUser?.panelType,
@@ -350,8 +315,7 @@ class MainActivity : ComponentActivity() {
                             }
 
                             // Global Floating 4D Alert host for screens without their own banner
-                            if (uiState.currentScreen == AppScreen.HOME ||
-                                uiState.currentScreen == AppScreen.LEADERBOARD ||
+                            if (uiState.currentScreen == AppScreen.LEADERBOARD ||
                                 uiState.currentScreen == AppScreen.PROFILE
                             ) {
                                 if (!uiState.errorMessage.isNullOrBlank()) {

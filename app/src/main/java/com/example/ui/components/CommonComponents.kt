@@ -42,13 +42,13 @@ import androidx.compose.material.icons.automirrored.rounded.Launch
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.SupportAgent
@@ -202,7 +202,7 @@ fun AppBottomNavigation(
 ) {
     val startItems = remember {
         listOf(
-            NavTabSpec(AppScreen.HOME, "خانه", Icons.Filled.Home, Icons.Outlined.Home),
+            NavTabSpec(AppScreen.MEMBERSHIP, "فروشگاه", Icons.Filled.ShoppingBag, Icons.Outlined.ShoppingBag),
             NavTabSpec(AppScreen.PRIZES, "جوایز", Icons.Filled.CardGiftcard, Icons.Outlined.CardGiftcard)
         )
     }
@@ -286,8 +286,7 @@ fun AppBottomNavigation(
                         endItems.forEach { tab ->
                             val isSelected = currentScreen == tab.screen ||
                                 (tab.screen == AppScreen.PROFILE &&
-                                    (currentScreen == AppScreen.MEMBERSHIP ||
-                                        currentScreen == AppScreen.SUPPORT ||
+                                    (currentScreen == AppScreen.SUPPORT ||
                                         currentScreen == AppScreen.GUIDE))
                             BottomNavItem(
                                 selected = isSelected,

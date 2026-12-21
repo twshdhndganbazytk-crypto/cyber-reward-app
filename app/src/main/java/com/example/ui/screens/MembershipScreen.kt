@@ -353,7 +353,7 @@ fun MembershipScreen(
                     }
                 }
 
-                // Section 1: Membership Panels
+                // Section 1: Membership Panels — symmetric 2-column square grid
                 StoreSectionBanner(
                     title = "پنل‌های عضویت",
                     accentColor = GoldLight,
@@ -364,65 +364,93 @@ fun MembershipScreen(
                 val isSilverActive = normalizedTier == "silver"
                 val isGoldActive = normalizedTier == "gold"
 
-                StoreBoldBoardCard(
-                    title = silverProduct.title,
-                    priceAmount = silverProduct.priceToman,
-                    metricChipText = "ضریب ۳X • ۳ امتیاز هر مربع",
-                    icon = Icons.Rounded.Verified,
-                    iconDrawableRes = R.drawable.ic_medal_silver,
-                    boardStyle = StoreBoardStyle.SILVER,
-                    isCurrent = isSilverActive,
-                    isDisabled = isSilverActive || isGoldActive || purchasingProductId != null,
-                    isPurchasing = purchasingProductId == silverProduct.id,
-                    buttonLabel = when {
-                        isSilverActive -> "فعال است"
-                        isGoldActive -> "سطح طلایی فعال است"
-                        else -> "خرید با مایکت"
-                    },
-                    drawerLabel = "توضیحات پنل نقره‌ای",
-                    isExpanded = silverExpanded,
-                    onToggleExpanded = { silverExpanded = !silverExpanded },
-                    descriptionLines = listOf(
-                        "هر مربع تبلیغ برابر ۳ امتیاز محاسبه می‌شود.",
-                        "پکیج‌های ۵۰ و ۱۰۰ مربع نیز دقیقاً با ضریب ۳ محاسبه می‌شوند (۵۰ مربع = ۱۵۰ امتیاز، ۱۰۰ مربع = ۳۰۰ امتیاز).",
-                        "ارتقا بلافاصله پس از تایید پرداخت مایکت فعال می‌شود."
-                    ),
-                    cardTestTag = "store_card_silver",
-                    buttonTestTag = "btn_buy_silver",
-                    drawerToggleTestTag = "drawer_toggle_silver",
-                    drawerContentTestTag = "drawer_content_silver",
-                    onBuyClick = { onPurchaseProduct(silverProduct) }
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StoreSquareProductCard(
+                            title = silverProduct.title,
+                            priceAmount = silverProduct.priceToman,
+                            metricChipText = "ضریب ۳X",
+                            icon = Icons.Rounded.Verified,
+                            iconDrawableRes = R.drawable.ic_medal_silver,
+                            iconDrawableTint = null,
+                            iconTestTagSuffix = "medal",
+                            boardStyle = StoreBoardStyle.SILVER,
+                            isCurrent = isSilverActive,
+                            isDisabled = isSilverActive || isGoldActive || purchasingProductId != null,
+                            isPurchasing = purchasingProductId == silverProduct.id,
+                            buttonLabel = when {
+                                isSilverActive -> "فعال است"
+                                isGoldActive -> "طلایی فعال"
+                                else -> "خرید با مایکت"
+                            },
+                            isDrawerExpanded = silverExpanded,
+                            onToggleDrawer = { silverExpanded = !silverExpanded },
+                            cardTestTag = "store_card_silver",
+                            buttonTestTag = "btn_buy_silver",
+                            drawerToggleTestTag = "drawer_toggle_silver",
+                            onBuyClick = { onPurchaseProduct(silverProduct) },
+                            modifier = Modifier.weight(1f)
+                        )
 
-                StoreBoldBoardCard(
-                    title = goldProduct.title,
-                    priceAmount = goldProduct.priceToman,
-                    metricChipText = "ضریب ۶X • ۶ امتیاز هر مربع",
-                    icon = Icons.Rounded.WorkspacePremium,
-                    iconDrawableRes = R.drawable.ic_medal_gold,
-                    boardStyle = StoreBoardStyle.GOLD,
-                    isCurrent = isGoldActive,
-                    isDisabled = isGoldActive || purchasingProductId != null,
-                    isPurchasing = purchasingProductId == goldProduct.id,
-                    buttonLabel = if (isGoldActive) "فعال است" else "خرید با مایکت",
-                    drawerLabel = "توضیحات پنل طلایی",
-                    isExpanded = goldExpanded,
-                    onToggleExpanded = { goldExpanded = !goldExpanded },
-                    descriptionLines = listOf(
-                        "بالاترین ضریب امتیاز مسابقه: هر مربع تبلیغ برابر ۶ امتیاز.",
-                        "پکیج‌های ۵۰ و ۱۰۰ مربع نیز با ضریب ۶ محاسبه می‌شوند (۵۰ مربع = ۳۰۰ امتیاز، ۱۰۰ مربع = ۶۰۰ امتیاز).",
-                        "ارتقا بلافاصله پس از تایید پرداخت مایکت فعال می‌شود."
-                    ),
-                    cardTestTag = "store_card_gold",
-                    buttonTestTag = "btn_buy_gold",
-                    drawerToggleTestTag = "drawer_toggle_gold",
-                    drawerContentTestTag = "drawer_content_gold",
-                    onBuyClick = { onPurchaseProduct(goldProduct) }
-                )
+                        StoreSquareProductCard(
+                            title = goldProduct.title,
+                            priceAmount = goldProduct.priceToman,
+                            metricChipText = "ضریب ۶X",
+                            icon = Icons.Rounded.WorkspacePremium,
+                            iconDrawableRes = R.drawable.ic_medal_gold,
+                            iconDrawableTint = null,
+                            iconTestTagSuffix = "medal",
+                            boardStyle = StoreBoardStyle.GOLD,
+                            isCurrent = isGoldActive,
+                            isDisabled = isGoldActive || purchasingProductId != null,
+                            isPurchasing = purchasingProductId == goldProduct.id,
+                            buttonLabel = if (isGoldActive) "فعال است" else "خرید با مایکت",
+                            isDrawerExpanded = goldExpanded,
+                            onToggleDrawer = { goldExpanded = !goldExpanded },
+                            cardTestTag = "store_card_gold",
+                            buttonTestTag = "btn_buy_gold",
+                            drawerToggleTestTag = "drawer_toggle_gold",
+                            onBuyClick = { onPurchaseProduct(goldProduct) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                    StoreExpandableDetailDrawer(
+                        visible = silverExpanded,
+                        title = "توضیحات پنل نقره‌ای",
+                        boardStyle = StoreBoardStyle.SILVER,
+                        descriptionLines = listOf(
+                            "هر مربع تبلیغ برابر ۳ امتیاز محاسبه می‌شود.",
+                            "پکیج‌های ۵۰ و ۱۰۰ مربع نیز دقیقاً با ضریب ۳ محاسبه می‌شوند (۵۰ مربع = ۱۵۰ امتیاز، ۱۰۰ مربع = ۳۰۰ امتیاز).",
+                            "ارتقا بلافاصله پس از تایید پرداخت مایکت فعال می‌شود."
+                        ),
+                        contentTestTag = "drawer_content_silver"
+                    )
 
-                // Section 2: Square Unlock Packages — BOTH unified in StoreBoardStyle.EMERALD
+                    StoreExpandableDetailDrawer(
+                        visible = goldExpanded,
+                        title = "توضیحات پنل طلایی",
+                        boardStyle = StoreBoardStyle.GOLD,
+                        descriptionLines = listOf(
+                            "بالاترین ضریب امتیاز مسابقه: هر مربع تبلیغ برابر ۶ امتیاز.",
+                            "پکیج‌های ۵۰ و ۱۰۰ مربع نیز با ضریب ۶ محاسبه می‌شوند (۵۰ مربع = ۳۰۰ امتیاز، ۱۰۰ مربع = ۶۰۰ امتیاز).",
+                            "ارتقا بلافاصله پس از تایید پرداخت مایکت فعال می‌شود."
+                        ),
+                        contentTestTag = "drawer_content_gold"
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Section 2: Square Unlock Packages — symmetric 2-column square grid, BOTH unified in EMERALD
                 StoreSectionBanner(
                     title = "پکیج‌های بازگشایی مربع",
                     accentColor = StoreEmeraldLight,
@@ -431,64 +459,89 @@ fun MembershipScreen(
                 )
 
                 val unlock100Pts = unlock100Product.unitsGranted * activeMultiplier
-                StoreBoldBoardCard(
-                    title = unlock100Product.title,
-                    priceAmount = unlock100Product.priceToman,
-                    metricChipText = "+${unlock100Pts.toPersianDigits()} امتیاز",
-                    icon = Icons.Rounded.AutoAwesome,
-                    iconDrawableRes = R.drawable.ic_unlock_bolt,
-                    iconDrawableTint = StoreEmeraldLight,
-                    iconTestTagSuffix = "bolt",
-                    boardStyle = StoreBoardStyle.EMERALD,
-                    isCurrent = false,
-                    isDisabled = purchasingProductId != null,
-                    isPurchasing = purchasingProductId == unlock100Product.id,
-                    buttonLabel = "خرید با مایکت",
-                    drawerLabel = "توضیحات بسته ۱۰۰ مربع",
-                    isExpanded = unlock100Expanded,
-                    onToggleExpanded = { unlock100Expanded = !unlock100Expanded },
-                    descriptionLines = listOf(
-                        "بازگشایی آنی تا ۱۰۰ مربع باقی‌مانده چرخه امروز همراه با افزایش فوری امتیاز.",
-                        "امتیاز این بسته با سطح فعلی شما ($activeTierTitle • ${activeMultiplier.toPersianDigits()}X): +${unlock100Pts.toPersianDigits()} امتیاز.",
-                        "مقایسه سطوح: عادی +۱۰۰ • نقره‌ای +۳۰۰ • طلایی +۶۰۰ امتیاز.",
-                        "این پکیج مصرفی است و قابل خرید مجدد می‌باشد."
-                    ),
-                    cardTestTag = "store_card_unlock_100",
-                    buttonTestTag = "btn_buy_unlock_100",
-                    drawerToggleTestTag = "drawer_toggle_unlock_100",
-                    drawerContentTestTag = "drawer_content_unlock_100",
-                    onBuyClick = { onPurchaseProduct(unlock100Product) }
-                )
-
                 val unlock50Pts = unlock50Product.unitsGranted * activeMultiplier
-                StoreBoldBoardCard(
-                    title = unlock50Product.title,
-                    priceAmount = unlock50Product.priceToman,
-                    metricChipText = "+${unlock50Pts.toPersianDigits()} امتیاز",
-                    icon = Icons.Rounded.Bolt,
-                    iconDrawableRes = R.drawable.ic_unlock_bolt,
-                    iconDrawableTint = StoreEmeraldLight,
-                    iconTestTagSuffix = "bolt",
-                    boardStyle = StoreBoardStyle.EMERALD,
-                    isCurrent = false,
-                    isDisabled = purchasingProductId != null,
-                    isPurchasing = purchasingProductId == unlock50Product.id,
-                    buttonLabel = "خرید با مایکت",
-                    drawerLabel = "توضیحات بسته ۵۰ مربع",
-                    isExpanded = unlock50Expanded,
-                    onToggleExpanded = { unlock50Expanded = !unlock50Expanded },
-                    descriptionLines = listOf(
-                        "بازگشایی آنی تا ۵۰ مربع باقی‌مانده چرخه امروز همراه با افزایش فوری امتیاز.",
-                        "امتیاز این بسته با سطح فعلی شما ($activeTierTitle • ${activeMultiplier.toPersianDigits()}X): +${unlock50Pts.toPersianDigits()} امتیاز.",
-                        "مقایسه سطوح: عادی +۵۰ • نقره‌ای +۱۵۰ • طلایی +۳۰۰ امتیاز.",
-                        "این پکیج مصرفی است و قابل خرید مجدد می‌باشد."
-                    ),
-                    cardTestTag = "store_card_unlock_50",
-                    buttonTestTag = "btn_buy_unlock_50",
-                    drawerToggleTestTag = "drawer_toggle_unlock_50",
-                    drawerContentTestTag = "drawer_content_unlock_50",
-                    onBuyClick = { onPurchaseProduct(unlock50Product) }
-                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 600.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        StoreSquareProductCard(
+                            title = "بازگشایی ۱۰۰ مربع",
+                            priceAmount = unlock100Product.priceToman,
+                            metricChipText = "+${unlock100Pts.toPersianDigits()} امتیاز",
+                            icon = Icons.Rounded.AutoAwesome,
+                            iconDrawableRes = R.drawable.ic_unlock_bolt,
+                            iconDrawableTint = StoreEmeraldLight,
+                            iconTestTagSuffix = "bolt",
+                            boardStyle = StoreBoardStyle.EMERALD,
+                            isCurrent = false,
+                            isDisabled = purchasingProductId != null,
+                            isPurchasing = purchasingProductId == unlock100Product.id,
+                            buttonLabel = "خرید با مایکت",
+                            isDrawerExpanded = unlock100Expanded,
+                            onToggleDrawer = { unlock100Expanded = !unlock100Expanded },
+                            cardTestTag = "store_card_unlock_100",
+                            buttonTestTag = "btn_buy_unlock_100",
+                            drawerToggleTestTag = "drawer_toggle_unlock_100",
+                            onBuyClick = { onPurchaseProduct(unlock100Product) },
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        StoreSquareProductCard(
+                            title = unlock50Product.title,
+                            priceAmount = unlock50Product.priceToman,
+                            metricChipText = "+${unlock50Pts.toPersianDigits()} امتیاز",
+                            icon = Icons.Rounded.Bolt,
+                            iconDrawableRes = R.drawable.ic_unlock_bolt,
+                            iconDrawableTint = StoreEmeraldLight,
+                            iconTestTagSuffix = "bolt",
+                            boardStyle = StoreBoardStyle.EMERALD,
+                            isCurrent = false,
+                            isDisabled = purchasingProductId != null,
+                            isPurchasing = purchasingProductId == unlock50Product.id,
+                            buttonLabel = "خرید با مایکت",
+                            isDrawerExpanded = unlock50Expanded,
+                            onToggleDrawer = { unlock50Expanded = !unlock50Expanded },
+                            cardTestTag = "store_card_unlock_50",
+                            buttonTestTag = "btn_buy_unlock_50",
+                            drawerToggleTestTag = "drawer_toggle_unlock_50",
+                            onBuyClick = { onPurchaseProduct(unlock50Product) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    StoreExpandableDetailDrawer(
+                        visible = unlock100Expanded,
+                        title = "توضیحات بسته ۱۰۰ مربع و افزایش امتیاز",
+                        boardStyle = StoreBoardStyle.EMERALD,
+                        descriptionLines = listOf(
+                            "بازگشایی آنی تا ۱۰۰ مربع باقی‌مانده چرخه امروز همراه با افزایش فوری امتیاز.",
+                            "امتیاز این بسته با سطح فعلی شما ($activeTierTitle • ${activeMultiplier.toPersianDigits()}X): +${unlock100Pts.toPersianDigits()} امتیاز.",
+                            "مقایسه سطوح: عادی +۱۰۰ • نقره‌ای +۳۰۰ • طلایی +۶۰۰ امتیاز.",
+                            "این پکیج مصرفی است و قابل خرید مجدد می‌باشد."
+                        ),
+                        contentTestTag = "drawer_content_unlock_100"
+                    )
+
+                    StoreExpandableDetailDrawer(
+                        visible = unlock50Expanded,
+                        title = "توضیحات بسته ۵۰ مربع",
+                        boardStyle = StoreBoardStyle.EMERALD,
+                        descriptionLines = listOf(
+                            "بازگشایی آنی تا ۵۰ مربع باقی‌مانده چرخه امروز همراه با افزایش فوری امتیاز.",
+                            "امتیاز این بسته با سطح فعلی شما ($activeTierTitle • ${activeMultiplier.toPersianDigits()}X): +${unlock50Pts.toPersianDigits()} امتیاز.",
+                            "مقایسه سطوح: عادی +۵۰ • نقره‌ای +۱۵۰ • طلایی +۳۰۰ امتیاز.",
+                            "این پکیج مصرفی است و قابل خرید مجدد می‌باشد."
+                        ),
+                        contentTestTag = "drawer_content_unlock_50"
+                    )
+                }
 
                 // Compact Myket Security Footer
                 Surface(
@@ -669,7 +722,7 @@ private fun StoreWarningMarqueeBanner(
 }
 
 @Composable
-private fun StoreBoldBoardCard(
+private fun StoreSquareProductCard(
     title: String,
     priceAmount: Long,
     metricChipText: String,
@@ -682,57 +735,95 @@ private fun StoreBoldBoardCard(
     isDisabled: Boolean,
     isPurchasing: Boolean,
     buttonLabel: String,
-    drawerLabel: String,
-    isExpanded: Boolean,
-    onToggleExpanded: () -> Unit,
-    descriptionLines: List<String>,
+    isDrawerExpanded: Boolean,
+    onToggleDrawer: () -> Unit,
     cardTestTag: String,
     buttonTestTag: String,
     drawerToggleTestTag: String,
-    drawerContentTestTag: String,
-    onBuyClick: () -> Unit
+    onBuyClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = remember(boardStyle) { paletteFor(boardStyle) }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     val chevronRotation by animateFloatAsState(
-        targetValue = if (isExpanded) 180f else 0f,
+        targetValue = if (isDrawerExpanded) 180f else 0f,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.75f),
-        label = "drawer_chevron_rotation"
+        label = "square_drawer_chevron_rotation"
     )
     val formattedNumber = remember(priceAmount) { formatNumberPersian(priceAmount) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 600.dp)
-            .shadow(
-                elevation = 10.dp,
-                shape = shape,
-                ambientColor = palette.glowColor,
-                spotColor = palette.glowColor
-            )
-            .clip(shape)
-            .background(palette.cardGradient)
-            .border(width = if (isCurrent) 2.2.dp else 1.5.dp, brush = palette.borderBrush, shape = shape)
-            .testTag(cardTestTag)
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
+        // Crisp square-proportioned luxury product tile
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)
+                .heightIn(min = 216.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = shape,
+                    ambientColor = palette.glowColor,
+                    spotColor = palette.glowColor
+                )
+                .clip(shape)
+                .background(palette.cardGradient)
+                .border(
+                    width = if (isCurrent || isDrawerExpanded) 2.2.dp else 1.4.dp,
+                    brush = palette.borderBrush,
+                    shape = shape
+                )
+                .testTag(cardTestTag)
         ) {
-            // Top Row: Icon/Medal Badge + (Title + Metric Chip) | Bold Price Board
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Luminous icon / medal square
+            // Subtle radial spotlight behind the product emblem for depth
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 8.dp)
+                    .size(72.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(palette.glowColor, Color.Transparent)
+                        ),
+                        shape = CircleShape
+                    )
+            )
+
+            // Active status check indicator pinned cleanly to top-end
+            if (isCurrent) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(ObsidianBlack.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "فعال",
+                        tint = StoreEmeraldLight,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 11.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Centered luminous emblem square (Silver Medal / Gold Medal / Emerald Bolt)
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(palette.iconBoxBg)
-                        .border(1.dp, palette.chipBorder, RoundedCornerShape(14.dp)),
+                        .border(1.dp, palette.chipBorder, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (iconDrawableRes != null) {
@@ -742,7 +833,7 @@ private fun StoreBoldBoardCard(
                             contentScale = ContentScale.Fit,
                             colorFilter = iconDrawableTint?.let { ColorFilter.tint(it) },
                             modifier = Modifier
-                                .size(if (iconDrawableTint != null) 34.dp else 42.dp)
+                                .size(if (iconDrawableTint != null) 34.dp else 46.dp)
                                 .testTag("${cardTestTag}_$iconTestTagSuffix")
                         )
                     } else {
@@ -750,82 +841,72 @@ private fun StoreBoldBoardCard(
                             imageVector = icon,
                             contentDescription = null,
                             tint = palette.accent,
-                            modifier = Modifier.size(25.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Title & concise metric pill grouped cleanly
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                // Crisp centered title
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp
+                    ),
+                    color = palette.titleColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(5.dp))
+
+                // Compact luminous metric chip (3X, 6X, +100 امتیاز, +50 امتیاز)
+                Surface(
+                    shape = CircleShape,
+                    color = palette.chipBg,
+                    border = BorderStroke(1.dp, palette.chipBorder)
+                ) {
+                    Text(
+                        text = metricChipText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        ),
+                        color = palette.accent,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // High-contrast compact price badge
+                Surface(
+                    shape = RoundedCornerShape(11.dp),
+                    color = ObsidianBlack.copy(alpha = 0.56f),
+                    border = BorderStroke(1.dp, palette.chipBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.5.sp
-                            ),
-                            color = palette.titleColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (isCurrent) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "فعال",
-                                tint = StoreEmeraldLight,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = palette.chipBg,
-                        border = BorderStroke(1.dp, palette.chipBorder)
-                    ) {
-                        Text(
-                            text = metricChipText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp
-                            ),
-                            color = palette.accent,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // High-contrast Price Board
-                Surface(
-                    shape = RoundedCornerShape(13.dp),
-                    color = ObsidianBlack.copy(alpha = 0.55f),
-                    border = BorderStroke(1.1.dp, palette.chipBorder)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = formattedNumber,
-                            style = MaterialTheme.typography.titleMedium.copy(
+                            style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = FontWeight.Black,
-                                fontSize = 16.sp
+                                fontSize = 14.5.sp
                             ),
                             color = palette.accent,
                             maxLines = 1
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "تومان",
                             style = MaterialTheme.typography.labelSmall.copy(
@@ -837,155 +918,193 @@ private fun StoreBoldBoardCard(
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(13.dp))
+                Spacer(modifier = Modifier.height(9.dp))
 
-            // Full-width Sleek Gradient Action Button (48.dp)
-            val buttonEnabled = !isDisabled && !isPurchasing
-            val buttonShape = RoundedCornerShape(13.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(buttonShape)
-                    .background(
-                        brush = if (buttonEnabled) palette.buttonBrush else Brush.horizontalGradient(
-                            listOf(DarkGraySurface, DarkGraySurface)
-                        )
-                    )
-                    .then(
-                        if (!buttonEnabled) Modifier.border(1.dp, palette.dividerColor, buttonShape)
-                        else Modifier
-                    )
-            ) {
-                Button(
-                    onClick = onBuyClick,
-                    enabled = buttonEnabled,
-                    shape = buttonShape,
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = ObsidianBlack,
-                        disabledContainerColor = Color.Transparent,
-                        disabledContentColor = TextSecondary
-                    ),
+                // Full-width gradient CTA button (>= 48.dp touch target)
+                val buttonEnabled = !isDisabled && !isPurchasing
+                val buttonShape = RoundedCornerShape(12.dp)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .testTag(buttonTestTag)
+                        .clip(buttonShape)
+                        .background(
+                            brush = if (buttonEnabled) palette.buttonBrush else Brush.horizontalGradient(
+                                listOf(DarkGraySurface, DarkGraySurface)
+                            )
+                        )
+                        .then(
+                            if (!buttonEnabled) Modifier.border(1.dp, palette.dividerColor, buttonShape)
+                            else Modifier
+                        )
                 ) {
-                    if (isPurchasing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = ObsidianBlack
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "در حال اتصال به مایکت…",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (isCurrent) Icons.Rounded.CheckCircle else Icons.Rounded.ShoppingBag,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(7.dp))
-                        Text(
-                            text = buttonLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp
-                            ),
-                            maxLines = 1
-                        )
+                    Button(
+                        onClick = onBuyClick,
+                        enabled = buttonEnabled,
+                        shape = buttonShape,
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = ObsidianBlack,
+                            disabledContainerColor = Color.Transparent,
+                            disabledContentColor = TextSecondary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag(buttonTestTag)
+                    ) {
+                        if (isPurchasing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = ObsidianBlack
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "مایکت…",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                maxLines = 1
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isCurrent) Icons.Rounded.CheckCircle else Icons.Rounded.ShoppingBag,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = buttonLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            HorizontalDivider(thickness = 1.dp, color = palette.dividerColor)
-
-            // Collapsible Drawer Toggle Row (>= 48.dp touch target)
+        // Sleek aligned description drawer toggle chip beneath each square tile (>= 48.dp touch target)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (isDrawerExpanded) palette.chipBg else DarkGraySurface.copy(alpha = 0.72f),
+            border = BorderStroke(
+                width = if (isDrawerExpanded) 1.2.dp else 1.dp,
+                color = if (isDrawerExpanded) palette.accent.copy(alpha = 0.75f) else palette.dividerColor
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onToggleDrawer)
+                .testTag(drawerToggleTestTag)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onToggleExpanded)
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
-                    .testTag(drawerToggleTestTag),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = if (isExpanded) palette.accent else TextSecondary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = drawerLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (isExpanded) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = if (isExpanded) palette.accent else TextSecondary
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = if (isDrawerExpanded) palette.accent else TextSecondary,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = "توضیحات",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isDrawerExpanded) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 11.5.sp
+                    ),
+                    color = if (isDrawerExpanded) palette.accent else TextSecondary,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.width(3.dp))
                 Icon(
                     imageVector = Icons.Rounded.ExpandMore,
-                    contentDescription = if (isExpanded) "بستن توضیحات" else "باز کردن توضیحات",
-                    tint = if (isExpanded) palette.accent else TextSecondary,
+                    contentDescription = if (isDrawerExpanded) "بستن توضیحات" else "باز کردن توضیحات",
+                    tint = if (isDrawerExpanded) palette.accent else TextSecondary,
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(18.dp)
                         .rotate(chevronRotation)
                 )
             }
+        }
+    }
+}
 
-            // Collapsible Drawer Content
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = expandVertically(animationSpec = spring(stiffness = 420f, dampingRatio = 0.85f)) + fadeIn(),
-                exit = shrinkVertically(animationSpec = tween(durationMillis = 180)) + fadeOut()
+@Composable
+private fun StoreExpandableDetailDrawer(
+    visible: Boolean,
+    title: String,
+    boardStyle: StoreBoardStyle,
+    descriptionLines: List<String>,
+    contentTestTag: String
+) {
+    val palette = remember(boardStyle) { paletteFor(boardStyle) }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(animationSpec = spring(stiffness = 420f, dampingRatio = 0.85f)) + fadeIn(),
+        exit = shrinkVertically(animationSpec = tween(durationMillis = 180)) + fadeOut()
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = ObsidianBlack.copy(alpha = 0.78f),
+            border = BorderStroke(1.2.dp, palette.chipBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(contentTestTag)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.chipBg.copy(alpha = 0.25f))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = ObsidianBlack.copy(alpha = 0.58f),
-                    border = BorderStroke(1.dp, palette.chipBorder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 8.dp)
-                        .testTag(drawerContentTestTag)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = palette.accent
+                    )
+                }
+                HorizontalDivider(thickness = 1.dp, color = palette.dividerColor)
+                descriptionLines.forEach { line ->
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        descriptionLines.forEach { line ->
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = "•",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.accent,
-                                    modifier = Modifier.padding(end = 6.dp)
-                                )
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = WarmWhite.copy(alpha = 0.92f)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.accent,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WarmWhite.copy(alpha = 0.92f)
+                        )
                     }
                 }
             }

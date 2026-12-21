@@ -14,9 +14,7 @@ import com.example.data.remote.NetworkClientProvider
 import com.example.data.remote.Result
 import com.example.model.PromoAdBanner
 import com.example.model.PromoBannerUrlValidator
-import com.example.model.User
 import com.example.ui.components.PromoAdBannerSection
-import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.viewmodel.MainViewModel
 import com.sun.net.httpserver.HttpServer
@@ -298,77 +296,6 @@ class PromoAdBannerTest {
             openCount++
         }
         assertEquals(1, openCount)
-    }
-
-    @Test
-    fun `homeScreen renders registered banner on home and click opens target url`() {
-        val sampleBanner = PromoAdBanner(
-            id = "ad_97f0e7e0-c26f-43f5-84f7-9cf0c9d6aa19",
-            title = "سایت ساز",
-            imageUrl = "https://api.kalametgame.ir/uploads/ad-banners/ad_banner_1795602314982_1f4523511aab.png",
-            targetUrl = "https://kalametgame.ir/",
-            linkOpenMode = "external",
-            isActive = true,
-            endAtMs = System.currentTimeMillis() + 86_400_000L,
-            displayOrder = 1,
-            updatedAtMs = 1795602694437L
-        )
-        val visibleIds = mutableListOf<String>()
-        var clickedBanner: PromoAdBanner? = null
-
-        composeTestRule.setContent {
-            MyApplicationTheme {
-                HomeScreen(
-                    user = User(
-                        id = "u_1",
-                        firstName = "علی",
-                        lastName = "محمدی",
-                        phoneNumber = "09350001122",
-                        totalScore = 120
-                    ),
-                    cycle = null,
-                    promoAdBanners = listOf(sampleBanner),
-                    promoAdBannersClockOffsetMs = 0L,
-                    onPromoBannerVisible = { visibleIds.add(it) },
-                    onPromoBannerClick = { clickedBanner = it },
-                    onNavigate = {}
-                )
-            }
-        }
-
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("promo_ad_banners_section").assertExists().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("promo_ad_banner_card_ad_97f0e7e0-c26f-43f5-84f7-9cf0c9d6aa19")
-            .assertExists()
-            .assertIsDisplayed()
-            .performClick()
-
-        composeTestRule.waitForIdle()
-        assertTrue(visibleIds.contains("ad_97f0e7e0-c26f-43f5-84f7-9cf0c9d6aa19"))
-        assertEquals("https://kalametgame.ir/", clickedBanner?.targetUrl)
-    }
-
-    @Test
-    fun `homeScreen hides banner section completely when active list is empty`() {
-        composeTestRule.setContent {
-            MyApplicationTheme {
-                HomeScreen(
-                    user = User(
-                        id = "u_1",
-                        firstName = "علی",
-                        lastName = "محمدی",
-                        phoneNumber = "09350001122",
-                        totalScore = 50
-                    ),
-                    cycle = null,
-                    promoAdBanners = emptyList(),
-                    onNavigate = {}
-                )
-            }
-        }
-
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("promo_ad_banners_section").assertDoesNotExist()
     }
 
     @Test

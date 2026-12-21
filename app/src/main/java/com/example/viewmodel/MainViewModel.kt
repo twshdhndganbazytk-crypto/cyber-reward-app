@@ -110,7 +110,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 promoAdBannersClockOffsetMs = prefs.cachedAdBannersClockOffsetMs,
                 rewardAppearance = cachedAppearance,
                 hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync,
-                currentScreen = AppScreen.HOME,
+                currentScreen = AppScreen.SQUARES,
                 isTestAdsEnabled = prefs.useTestAds
             )
         }
@@ -183,7 +183,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             loadLeaderboard()
         } else if (screen == AppScreen.MEMBERSHIP) {
             loadMembershipData()
-        } else if (screen == AppScreen.SQUARES || screen == AppScreen.HOME) {
+        } else if (screen == AppScreen.SQUARES) {
             val user = _uiState.value.currentUser
             if (user != null) {
                 val ageMs = System.currentTimeMillis() - prefs.lastFullRefreshAtMs
@@ -756,7 +756,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             currentUser = user,
-                            currentScreen = AppScreen.HOME,
+                            currentScreen = AppScreen.SQUARES,
                             infoMessage = "خوش آمدید، ${user.firstName} عزیز!"
                         )
                     }
@@ -839,7 +839,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             currentUser = user,
-                            currentScreen = AppScreen.HOME,
+                            currentScreen = AppScreen.SQUARES,
                             infoMessage = "خوش آمدید، ${user.firstName} عزیز!"
                         )
                     }

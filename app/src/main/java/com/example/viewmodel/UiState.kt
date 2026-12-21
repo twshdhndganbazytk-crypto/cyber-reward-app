@@ -9,7 +9,6 @@ import com.example.model.User
 
 enum class AppScreen {
     AUTH,
-    HOME,
     SQUARES,
     LEADERBOARD,
     PRIZES,
