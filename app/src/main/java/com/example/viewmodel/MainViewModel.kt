@@ -767,6 +767,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         lastName = user.lastName.ifBlank { cleanLastName },
                         phoneNumber = user.phoneNumber.ifBlank { cleanPhone }
                     )
+                    com.example.WelcomeVoicePlayer.playWelcomeVoice(getApplication())
                     preloadCachedHistories(user.id)
                     refreshData()
                 }
@@ -850,6 +851,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         lastName = user.lastName.ifBlank { state.lastName },
                         phoneNumber = user.phoneNumber.ifBlank { state.phoneNumber }
                     )
+                    com.example.WelcomeVoicePlayer.playWelcomeVoice(getApplication())
                     preloadCachedHistories(user.id)
                     refreshData()
                 }

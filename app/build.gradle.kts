@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.reqabat.trophy"
     minSdk = 24
     targetSdk = 36
-    versionCode = 15
-    versionName = "2.4"
+    versionCode = 17
+    versionName = "2.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     

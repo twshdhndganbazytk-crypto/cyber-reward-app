@@ -12,6 +12,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,8 +24,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -57,6 +60,7 @@ import com.example.ui.components.LuxuryFeedbackBanner
 import com.example.ui.components.LuxuryScreenCanvas
 import com.example.ui.components.RewardCelebrationModal
 import com.example.ui.components.isNetworkAvailable
+import com.example.ui.components.toPersianDigits
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.viewmodel.AppScreen
@@ -385,41 +389,62 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LuxuryLaunchOverlay() {
+    val versionLabel = remember { "نسخه ${BuildConfig.VERSION_NAME.toPersianDigits()}" }
+
     LuxuryScreenCanvas {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .size(88.dp)
-                    .shadow(16.dp, RoundedCornerShape(24.dp), spotColor = GoldAccent.copy(alpha = 0.4f))
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.5.dp, LuxuryBorderStrong, RoundedCornerShape(24.dp)),
-                contentAlignment = Alignment.Center
+                    .align(Alignment.Center)
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_app_trophy),
-                    contentDescription = "رقابت کن، جایزه ببر",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                Box(
+                    modifier = Modifier
+                        .size(88.dp)
+                        .shadow(16.dp, RoundedCornerShape(24.dp), spotColor = GoldAccent.copy(alpha = 0.4f))
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(1.5.dp, LuxuryBorderStrong, RoundedCornerShape(24.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_app_trophy),
+                        contentDescription = "رقابت کن، جایزه ببر",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = "رقابت کن، جایزه ببر",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = WarmWhite
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "باشگاه رقابت و جوایز ایرانسل",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GoldLight
                 )
             }
-            Spacer(modifier = Modifier.height(20.dp))
-            Text(
-                text = "رقابت کن، جایزه ببر",
-                style = MaterialTheme.typography.headlineMedium,
-                color = WarmWhite
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "باشگاه رقابت و جوایز ایرانسل",
-                style = MaterialTheme.typography.bodySmall,
-                color = GoldLight
-            )
+
+            Surface(
+                shape = CircleShape,
+                color = DarkGraySurface.copy(alpha = 0.68f),
+                border = BorderStroke(1.dp, LuxuryBorderStrong.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = versionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GoldLight,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }

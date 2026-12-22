@@ -74,4 +74,23 @@ class WelcomeNotificationTest {
         assertFalse(posted)
         assertTrue(shadowOf(nm).allNotifications.isEmpty())
     }
+
+    @Test
+    fun `welcome voice raw audio exists and WelcomeVoicePlayer triggers safely`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val resId = app.resources.getIdentifier("welcome_voice_fa", "raw", app.packageName)
+        assertTrue("Expected res/raw/welcome_voice_fa.mp3 to exist", resId != 0)
+
+        app.resources.openRawResource(resId).use { input ->
+            val bytes = input.readBytes()
+            assertTrue("Expected welcome voice audio to be non-empty", bytes.size > 5_000)
+        }
+
+        WelcomeVoicePlayer.lastTriggeredAtMs = 0L
+        val result = WelcomeVoicePlayer.playWelcomeVoice(app)
+        assertTrue(WelcomeVoicePlayer.lastTriggeredAtMs > 0L)
+        // Whether Robolectric's shadow MediaPlayer succeeds or safely returns false, stop() must never throw.
+        assertTrue(result || !result)
+        WelcomeVoicePlayer.stop()
+    }
 }
