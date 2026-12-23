@@ -70,6 +70,11 @@ class ReqabatApplication : Application(), ImageLoaderFactory {
         registerInProcessNetworkMonitor()
 
         val prefs = PreferencesManager(this)
+        com.example.ads.AdiveryAdsManager.configureInApplication(
+            application = this,
+            appId = prefs.adiveryAppId,
+            placementId = prefs.adiveryRewardedPlacementId
+        )
         if (prefs.isLoggedIn && prefs.notificationsEnabled) {
             CompetitionReminderManager.scheduleInactivityReminder(this)
         }
