@@ -850,7 +850,7 @@ class BackendRepository(
      * - Validates square number (1..100)
      * - Checks if 24h cycle is still active
      * - Verifies idempotency: square not already completed in this cycle
-     * - Verifies reward nonce from Tapsell SDK
+     * - Verifies reward nonce from Adivery SDK
      * - Increments user score atomically
      * - Marks square as COMPLETED and locks it
      * - Logs immutable ad session record

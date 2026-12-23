@@ -17,6 +17,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_TOTAL_SCORE = "total_score"
         private const val KEY_TAPSELL_KEY = "tapsell_app_key"
         private const val KEY_TAPSELL_ZONE = "tapsell_rewarded_zone"
+        private const val KEY_ADIVERY_APP_ID = "adivery_app_id"
+        private const val KEY_ADIVERY_REWARDED_PLACEMENT = "adivery_rewarded_placement"
         private const val KEY_SERVER_URL = "server_api_url"
         private const val KEY_ADMIN_PIN = "admin_security_pin"
         private const val KEY_USE_TEST_ADS = "use_test_ads_mode"
@@ -26,7 +28,11 @@ class PreferencesManager(context: Context) {
         const val KEY_FEEDBACK_SHOWN = "feedback_dialog_shown"
         const val KEY_FEEDBACK_REWARDED = "feedback_reward_claimed"
 
-        // Official Tapsell Plus Developer / Testing Credentials (Fallback if unconfigured)
+        // Adivery Rewarded Ad Credentials
+        const val DEFAULT_ADIVERY_APP_ID = "d328ba67-ef66-4ab0-b039-1ddea05cabe1"
+        const val DEFAULT_ADIVERY_REWARDED_PLACEMENT = "d328ba67-ef66-4ab0-b039-1ddea05cabe1"
+
+        // Legacy Tapsell fallback constants retained for settings compatibility
         const val DEFAULT_TAPSELL_KEY = "alsoatsrtrotpqacegkehkaiieckldhrgsbspqtgqnbrrfccrtbdomgjtahflchkqtqosa"
         const val DEFAULT_REWARDED_ZONE = "5cfaa802e8d17f0001ffb28e"
         val DEFAULT_SERVER_URL: String
@@ -86,6 +92,21 @@ class PreferencesManager(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_TAPSELL_ZONE, value).apply()
 
+    var adiveryAppId: String
+        get() {
+            val v = prefs.getString(KEY_ADIVERY_APP_ID, DEFAULT_ADIVERY_APP_ID) ?: DEFAULT_ADIVERY_APP_ID
+            return if (v.isNotBlank() && !v.contains("placeholder")) v.trim() else DEFAULT_ADIVERY_APP_ID
+        }
+        set(value) = prefs.edit().putString(KEY_ADIVERY_APP_ID, value.trim()).apply()
+
+    var adiveryRewardedPlacementId: String
+        get() {
+            val v = prefs.getString(KEY_ADIVERY_REWARDED_PLACEMENT, DEFAULT_ADIVERY_REWARDED_PLACEMENT)
+                ?: DEFAULT_ADIVERY_REWARDED_PLACEMENT
+            return if (v.isNotBlank() && !v.contains("placeholder")) v.trim() else DEFAULT_ADIVERY_REWARDED_PLACEMENT
+        }
+        set(value) = prefs.edit().putString(KEY_ADIVERY_REWARDED_PLACEMENT, value.trim()).apply()
+
     var serverUrl: String
         get() {
             val raw = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL) ?: DEFAULT_SERVER_URL
@@ -105,7 +126,7 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putString(KEY_ADMIN_PIN, value).apply()
 
     var useTestAds: Boolean
-        get() = false // Production release mode: real Tapsell ads active
+        get() = false // Production release mode: real Adivery ads active
         set(value) { prefs.edit().putBoolean(KEY_USE_TEST_ADS, false).apply() }
 
     var isFeedbackShown: Boolean

@@ -5,7 +5,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ads.AdPlaybackState
-import com.example.ads.TapsellAdsManager
+import com.example.ads.AdiveryAdsManager
 import com.example.billing.BillingResult
 import com.example.billing.MyketBillingManager
 import com.example.data.local.AppDatabase
@@ -33,7 +33,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val prefs = PreferencesManager(application)
     val database = AppDatabase.getInstance(application)
     val backendRepository = BackendRepository(application, database, prefs)
-    val tapsellAdsManager = TapsellAdsManager(application, prefs)
+    val adiveryAdsManager = AdiveryAdsManager(application, prefs)
     val billingManager = MyketBillingManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -61,7 +61,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(loginNotification = initialCachedLogin) }
         }
         checkSavedSession()
-        observeTapsellAdState()
+        observeAdiveryAdState()
         startCycleCountdownTicker()
         fetchLoginNotification()
     }
@@ -139,9 +139,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun observeTapsellAdState() {
+    private fun observeAdiveryAdState() {
         viewModelScope.launch {
-            tapsellAdsManager.adState.collect { adState ->
+            adiveryAdsManager.adState.collect { adState ->
                 when (adState) {
                     is AdPlaybackState.Loading -> {
                         // Mark square in UI as LOADING
@@ -156,7 +156,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     is AdPlaybackState.Completed -> {
-                        // Handled when Tapsell grants reward
+                        // Handled when Adivery grants reward
                     }
                     is AdPlaybackState.Error -> {
                         updateSquareStatus(adState.squareNumber, SquareStatus.FAILED)
@@ -254,8 +254,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     isLoading = false
                 )
             }
-            launch(Dispatchers.IO) {
-                tapsellAdsManager.initializeSdk()
+            launch(Dispatchers.Main) {
+                adiveryAdsManager.initializeSdk()
             }
             checkAndShowFeedbackDialog()
         }
@@ -452,15 +452,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        // Request Rewarded Video Ad via Tapsell Ads Manager
-        tapsellAdsManager.requestAndShowRewardedVideo(
+        // Request Rewarded Video Ad via Adivery Ads Manager
+        adiveryAdsManager.requestAndShowRewardedVideo(
             activity = activity,
             squareNumber = square.squareNumber,
             scope = viewModelScope,
             onReadyToShow = {
-                // Video ad opened natively by Tapsell Plus SDK
+                // Video ad opened natively by Adivery SDK
             },
-            onRewarded = { nonce ->
+            onRewarded = { _ ->
                 onAdWatchedCompletely(square.squareNumber, 15)
             },
             onError = { error ->
@@ -490,7 +490,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onAdWatchedCompletely(squareNumber: Int, durationSeconds: Int) {
         val user = _uiState.value.currentUser ?: return
 
-        tapsellAdsManager.notifyAdCompleted(squareNumber, durationSeconds) { rewardNonce ->
+        adiveryAdsManager.notifyAdCompleted(squareNumber, durationSeconds) { rewardNonce ->
             viewModelScope.launch {
                 when (val result = backendRepository.queueCompletedSquareLocally(
                     userId = user.id,
@@ -524,7 +524,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 infoMessage = hint
                             )
                         }
-                        tapsellAdsManager.resetState()
+                        adiveryAdsManager.resetState()
                     }
                     is Result.Error -> {
                         updateSquareStatus(squareNumber, SquareStatus.FAILED)
@@ -535,7 +535,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 errorMessage = result.message
                             )
                         }
-                        tapsellAdsManager.resetState()
+                        adiveryAdsManager.resetState()
                     }
                 }
             }
@@ -611,15 +611,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * User closed ad before completion
      */
     fun onAdDismissedEarly(squareNumber: Int) {
-        tapsellAdsManager.notifyAdDismissedPrematurely(squareNumber)
+        adiveryAdsManager.notifyAdDismissedPrematurely(squareNumber)
         updateSquareStatus(squareNumber, SquareStatus.READY)
         _uiState.update {
             it.copy(
                 activePlayingSquare = null,
-                errorMessage = "ویدیو تا انتها مشاهده نشد. طبق قوانین تپسل، برای ثبت امتیاز باید ویدیو کامل دیده شود."
+                errorMessage = "ویدیو تا انتها مشاهده نشد. طبق قوانین ادیوری، برای ثبت امتیاز باید ویدیو کامل دیده شود."
             )
         }
-        tapsellAdsManager.resetState()
+        adiveryAdsManager.resetState()
     }
 
     fun dismissRewardModal() {
