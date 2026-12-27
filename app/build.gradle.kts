@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.reqabat.trophy"
     minSdk = 24
     targetSdk = 36
-    versionCode = 20
-    versionName = "2.9"
+    versionCode = 23
+    versionName = "3.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     
@@ -149,8 +149,8 @@ dependencies {
   implementation("ir.myket:billing:2.2") {
     exclude(group = "com.squareup.okhttp3")
   }
-  // implementation("ir.tapsell.plus:tapsell-plus-sdk-android:2.3.3")
-  implementation("com.adivery:sdk:4.10.0")
+  implementation("ir.tapsell.plus:tapsell-plus-sdk-android:2.3.3")
+  // implementation("com.adivery:sdk:4.10.0")
   implementation("com.google.android.gms:play-services-ads-identifier:18.2.0")
   implementation(libs.retrofit)
   implementation(libs.onesignal)

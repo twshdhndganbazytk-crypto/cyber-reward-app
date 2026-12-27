@@ -5,9 +5,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ads.AdPlaybackState
-import com.example.ads.AdiveryAdsManager
+import com.example.ads.TapsellAdsManager
 import com.example.billing.BillingResult
 import com.example.billing.MyketBillingManager
+import com.example.billing.PurchaseData
+import com.example.ui.components.FeedbackTone
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.remote.BackendRepository
@@ -33,7 +35,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val prefs = PreferencesManager(application)
     val database = AppDatabase.getInstance(application)
     val backendRepository = BackendRepository(application, database, prefs)
-    val adiveryAdsManager = AdiveryAdsManager(application, prefs)
+    val tapsellAdsManager = TapsellAdsManager(application, prefs)
     val billingManager = MyketBillingManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -61,7 +63,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(loginNotification = initialCachedLogin) }
         }
         checkSavedSession()
-        observeAdiveryAdState()
+        observeTapsellAdState()
         startCycleCountdownTicker()
         fetchLoginNotification()
     }
@@ -124,7 +126,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val cachedClaims = backendRepository.getCachedClaimsHistory(userId)
             val pendingCount = backendRepository.getPendingSyncCount(userId)
-            val localSquares = backendRepository.getLocalSquares(userId)
+            val localSquares = recoverStaleTransientSquares(userId, backendRepository.getLocalSquares(userId))
             if (pendingCount > 0) {
                 com.example.SquaresSyncScheduler.scheduleMidnightSync(getApplication())
             }
@@ -139,31 +141,67 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun observeAdiveryAdState() {
+    private fun recoverStaleTransientSquares(userId: String, squares: List<AdSquare>): List<AdSquare> {
+        val adState = tapsellAdsManager.adState.value
+        if (adState is AdPlaybackState.Loading || adState is AdPlaybackState.Playing) {
+            return squares
+        }
+        val staleNumbers = squares
+            .filter { it.status == SquareStatus.LOADING || it.status == SquareStatus.PLAYING }
+            .map { it.squareNumber }
+        if (staleNumbers.isEmpty()) return squares
         viewModelScope.launch {
-            adiveryAdsManager.adState.collect { adState ->
+            staleNumbers.forEach { num ->
+                backendRepository.updateSquareStatus(num, SquareStatus.READY)
+            }
+        }
+        return squares.map { sq ->
+            if (sq.squareNumber in staleNumbers) sq.copy(status = SquareStatus.READY) else sq
+        }
+    }
+
+    private fun observeTapsellAdState() {
+        viewModelScope.launch {
+            tapsellAdsManager.adState.collect { adState ->
                 when (adState) {
                     is AdPlaybackState.Loading -> {
-                        // Mark square in UI as LOADING
                         updateSquareStatus(adState.squareNumber, SquareStatus.LOADING)
+                        _uiState.update {
+                            it.copy(
+                                errorMessage = null,
+                                failedAdSquareNumber = null,
+                                canRetryFailedAd = false
+                            )
+                        }
                     }
                     is AdPlaybackState.Playing -> {
                         updateSquareStatus(adState.squareNumber, SquareStatus.PLAYING)
                         _uiState.update {
                             it.copy(
-                                activePlayingSquare = adState.squareNumber
+                                activePlayingSquare = adState.squareNumber,
+                                errorMessage = null,
+                                failedAdSquareNumber = null,
+                                canRetryFailedAd = false
                             )
                         }
                     }
                     is AdPlaybackState.Completed -> {
-                        // Handled when Adivery grants reward
+                        _uiState.update {
+                            it.copy(
+                                activePlayingSquare = null,
+                                failedAdSquareNumber = null,
+                                canRetryFailedAd = false
+                            )
+                        }
                     }
                     is AdPlaybackState.Error -> {
                         updateSquareStatus(adState.squareNumber, SquareStatus.FAILED)
                         _uiState.update {
                             it.copy(
                                 errorMessage = adState.message,
-                                activePlayingSquare = null
+                                activePlayingSquare = null,
+                                failedAdSquareNumber = adState.squareNumber,
+                                canRetryFailedAd = adState.isRetryable
                             )
                         }
                     }
@@ -176,7 +214,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateTo(screen: AppScreen) {
-        _uiState.update { it.copy(currentScreen = screen, errorMessage = null, infoMessage = null) }
+        _uiState.update {
+            it.copy(
+                currentScreen = screen,
+                errorMessage = null,
+                infoMessage = null,
+                failedPurchaseProduct = null,
+                canRetryPurchase = false,
+                purchaseMessageTone = null
+            )
+        }
         if (screen == AppScreen.PRIZES) {
             loadRewardsData()
         } else if (screen == AppScreen.LEADERBOARD) {
@@ -199,7 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun refreshLocalSquaresState(userId: String) {
         viewModelScope.launch {
             val cycle = backendRepository.ensureActiveCycle(userId)
-            val localSquares = backendRepository.getLocalSquares(userId)
+            val localSquares = recoverStaleTransientSquares(userId, backendRepository.getLocalSquares(userId))
             val pendingCount = backendRepository.getPendingSyncCount(userId)
             _uiState.update {
                 it.copy(
@@ -219,7 +266,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val cycle = backendRepository.ensureActiveCycle(user.id)
-            val squares = backendRepository.getSquares(user.id)
+            val squares = recoverStaleTransientSquares(user.id, backendRepository.getSquares(user.id))
             val pendingCount = backendRepository.getPendingSyncCount(user.id)
             val prizes = backendRepository.getPrizes()
 
@@ -255,7 +302,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             launch(Dispatchers.Main) {
-                adiveryAdsManager.initializeSdk()
+                tapsellAdsManager.initializeSdk()
             }
             checkAndShowFeedbackDialog()
         }
@@ -452,22 +499,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        // Request Rewarded Video Ad via Adivery Ads Manager
-        adiveryAdsManager.requestAndShowRewardedVideo(
+        // Request Rewarded Video Ad via official Tapsell Plus SDK manager
+        tapsellAdsManager.requestAndShowRewardedVideo(
             activity = activity,
             squareNumber = square.squareNumber,
             scope = viewModelScope,
             onReadyToShow = {
-                // Video ad opened natively by Adivery SDK
+                // Video ad opened natively by Tapsell Plus SDK
             },
-            onRewarded = { _ ->
-                onAdWatchedCompletely(square.squareNumber, 15)
+            onRewarded = { rewardNonce ->
+                handleVerifiedAdCompletion(square.squareNumber, 15, rewardNonce)
             },
-            onError = { error ->
-                updateSquareStatus(square.squareNumber, SquareStatus.FAILED)
-                _uiState.update { it.copy(errorMessage = error, activePlayingSquare = null) }
+            onError = {
+                // Error state and square status are updated via observeTapsellAdState().
             }
         )
+    }
+
+    fun retryFailedSquare(activity: Activity) {
+        val failedNum = _uiState.value.failedAdSquareNumber ?: return
+        val targetSquare = _uiState.value.squares.find { it.squareNumber == failedNum }
+            ?: AdSquare(squareNumber = failedNum, status = SquareStatus.FAILED)
+        clearMessages()
+        onSquareClicked(activity, targetSquare)
     }
 
     private fun updateSquareStatus(squareNumber: Int, status: SquareStatus) {
@@ -488,55 +542,66 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Points are sent in ONE batch when the user taps the Send button (or automatically at midnight).
      */
     fun onAdWatchedCompletely(squareNumber: Int, durationSeconds: Int) {
+        tapsellAdsManager.notifyAdCompleted(squareNumber, durationSeconds) { rewardNonce ->
+            handleVerifiedAdCompletion(squareNumber, durationSeconds, rewardNonce)
+        }
+    }
+
+    private fun handleVerifiedAdCompletion(
+        squareNumber: Int,
+        durationSeconds: Int,
+        rewardNonce: String
+    ) {
         val user = _uiState.value.currentUser ?: return
+        viewModelScope.launch {
+            when (val result = backendRepository.queueCompletedSquareLocally(
+                userId = user.id,
+                squareNumber = squareNumber,
+                rewardNonce = rewardNonce,
+                adDurationSeconds = durationSeconds
+            )) {
+                is Result.Success -> {
+                    val pendingCount = result.data
+                    val squares = backendRepository.getLocalSquares(user.id)
+                    val cycle = backendRepository.ensureActiveCycle(user.id)
+                    val hasDoneFirst = prefs.hasCompletedFirstBatchSync
+                    com.example.SquaresSyncScheduler.scheduleMidnightSync(getApplication())
 
-        adiveryAdsManager.notifyAdCompleted(squareNumber, durationSeconds) { rewardNonce ->
-            viewModelScope.launch {
-                when (val result = backendRepository.queueCompletedSquareLocally(
-                    userId = user.id,
-                    squareNumber = squareNumber,
-                    rewardNonce = rewardNonce,
-                    adDurationSeconds = durationSeconds
-                )) {
-                    is Result.Success -> {
-                        val pendingCount = result.data
-                        val squares = backendRepository.getLocalSquares(user.id)
-                        val cycle = backendRepository.ensureActiveCycle(user.id)
-                        val hasDoneFirst = prefs.hasCompletedFirstBatchSync
-                        com.example.SquaresSyncScheduler.scheduleMidnightSync(getApplication())
-
-                        val hint = if (!hasDoneFirst && pendingCount < 5) {
-                            val rem = 5 - pendingCount
-                            "مربع ذخیره شد ($pendingCount در صف ارسال). برای اولین ارسال، $rem مربع دیگر ببینید و سپس دکمه «ارسال» را بزنید."
-                        } else {
-                            "مربع ذخیره شد ($pendingCount مربع آماده ارسال). برای ثبت امتیاز روی دکمه «ارسال» بزنید؛ در غیر این صورت تا ساعت ۱۲ شب خودکار ارسال می‌شود."
-                        }
-
-                        _uiState.update {
-                            it.copy(
-                                squares = squares,
-                                dailyCycle = cycle,
-                                pendingSyncCount = pendingCount,
-                                hasCompletedFirstBatchSync = hasDoneFirst,
-                                isLoading = false,
-                                activePlayingSquare = null,
-                                errorMessage = null,
-                                infoMessage = hint
-                            )
-                        }
-                        adiveryAdsManager.resetState()
+                    val hint = if (!hasDoneFirst && pendingCount < 5) {
+                        val rem = 5 - pendingCount
+                        "مربع ذخیره شد ($pendingCount در صف ارسال). برای اولین ارسال، $rem مربع دیگر ببینید و سپس دکمه «ارسال» را بزنید."
+                    } else {
+                        "مربع ذخیره شد ($pendingCount مربع آماده ارسال). برای ثبت امتیاز روی دکمه «ارسال» بزنید؛ در غیر این صورت تا ساعت ۱۲ شب خودکار ارسال می‌شود."
                     }
-                    is Result.Error -> {
-                        updateSquareStatus(squareNumber, SquareStatus.FAILED)
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                activePlayingSquare = null,
-                                errorMessage = result.message
-                            )
-                        }
-                        adiveryAdsManager.resetState()
+
+                    _uiState.update {
+                        it.copy(
+                            squares = squares,
+                            dailyCycle = cycle,
+                            pendingSyncCount = pendingCount,
+                            hasCompletedFirstBatchSync = hasDoneFirst,
+                            isLoading = false,
+                            activePlayingSquare = null,
+                            failedAdSquareNumber = null,
+                            canRetryFailedAd = false,
+                            errorMessage = null,
+                            infoMessage = hint
+                        )
                     }
+                    tapsellAdsManager.resetState()
+                }
+                is Result.Error -> {
+                    updateSquareStatus(squareNumber, SquareStatus.FAILED)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            activePlayingSquare = null,
+                            failedAdSquareNumber = squareNumber,
+                            canRetryFailedAd = true,
+                            errorMessage = result.message
+                        )
+                    }
+                    tapsellAdsManager.resetState()
                 }
             }
         }
@@ -611,15 +676,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * User closed ad before completion
      */
     fun onAdDismissedEarly(squareNumber: Int) {
-        adiveryAdsManager.notifyAdDismissedPrematurely(squareNumber)
+        tapsellAdsManager.notifyAdDismissedPrematurely(squareNumber)
         updateSquareStatus(squareNumber, SquareStatus.READY)
         _uiState.update {
             it.copy(
                 activePlayingSquare = null,
-                errorMessage = "ویدیو تا انتها مشاهده نشد. طبق قوانین ادیوری، برای ثبت امتیاز باید ویدیو کامل دیده شود."
+                errorMessage = "ویدیو تا انتها مشاهده نشد. طبق قوانین تپسل، برای ثبت امتیاز باید ویدیو کامل دیده شود."
             )
         }
-        adiveryAdsManager.resetState()
+        tapsellAdsManager.resetState()
     }
 
     fun dismissRewardModal() {
@@ -627,7 +692,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, infoMessage = null) }
+        _uiState.update {
+            it.copy(
+                errorMessage = null,
+                infoMessage = null,
+                failedAdSquareNumber = null,
+                canRetryFailedAd = false,
+                failedPurchaseProduct = null,
+                canRetryPurchase = false,
+                purchaseMessageTone = null
+            )
+        }
     }
 
     fun showErrorMessage(message: String) {
@@ -909,7 +984,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val loadedProducts = if (productsResult is Result.Success && productsResult.data.isNotEmpty()) {
-                productsResult.data.sortedBy { it.sortOrder }
+                productsResult.data
+                    .map(::normalizeStoreProductForMyket)
+                    .sortedBy { it.sortOrder }
             } else {
                 canonicalFallbackStoreProducts()
             }
@@ -980,12 +1057,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
 
-    fun purchaseStoreProduct(activity: Activity, product: StoreProduct) {
+    private val pendingVerificationPurchases = mutableMapOf<String, PurchaseData>()
+
+    private fun normalizeStoreProductForMyket(product: StoreProduct): StoreProduct {
+        val canonicalSku = when {
+            product.myketSku == MyketBillingManager.SKU_UPGRADE_GOLD || product.id == "pkg_upgrade_gold" ->
+                MyketBillingManager.SKU_UPGRADE_GOLD
+            product.myketSku == MyketBillingManager.SKU_UPGRADE_SILVER || product.id == "pkg_upgrade_silver" ->
+                MyketBillingManager.SKU_UPGRADE_SILVER
+            product.myketSku == MyketBillingManager.SKU_SQUARES_100 || product.id == "pkg_squares_100" ->
+                MyketBillingManager.SKU_SQUARES_100
+            product.myketSku == MyketBillingManager.SKU_SQUARES_50 || product.id == "pkg_squares_50" ->
+                MyketBillingManager.SKU_SQUARES_50
+            else -> product.myketSku
+        }
+        return if (canonicalSku in MyketBillingManager.ALL_SKUS) {
+            product.copy(myketSku = canonicalSku, isReadyInMyket = true)
+        } else {
+            product
+        }
+    }
+
+    fun retryFailedPurchase(activity: Activity) {
+        val product = _uiState.value.failedPurchaseProduct ?: return
+        clearMessages()
+        purchaseStoreProduct(activity, product)
+    }
+
+    fun purchaseStoreProduct(activity: Activity, rawProduct: StoreProduct) {
+        val product = normalizeStoreProductForMyket(rawProduct)
         val user = _uiState.value.currentUser ?: return
         if (_uiState.value.purchasingProductId != null) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(purchasingProductId = product.id, errorMessage = null, infoMessage = null) }
+            _uiState.update {
+                it.copy(
+                    purchasingProductId = product.id,
+                    errorMessage = null,
+                    infoMessage = null,
+                    failedPurchaseProduct = null,
+                    canRetryPurchase = false,
+                    purchaseMessageTone = null
+                )
+            }
+
+            // If this product was already paid on Myket and only server verification failed previously,
+            // retry verification directly without charging the user again.
+            val cachedPaid = pendingVerificationPurchases[product.myketSku]
+            if (cachedPaid != null) {
+                verifyAndApplyMyketPurchase(user, product, cachedPaid)
+                return@launch
+            }
+
             when (val billRes = billingManager.launchPurchaseFlow(
                 activity = activity,
                 sku = product.myketSku,
@@ -998,76 +1121,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         _uiState.update {
                             it.copy(
                                 purchasingProductId = null,
-                                errorMessage = "اطلاعات خرید از مایکت دریافت نشد. لطفاً دوباره تلاش کنید."
+                                errorMessage = "اطلاعات خرید از مایکت دریافت نشد. لطفاً دوباره تلاش کنید.",
+                                failedPurchaseProduct = product,
+                                canRetryPurchase = true,
+                                purchaseMessageTone = FeedbackTone.ERROR
                             )
                         }
                         return@launch
                     }
-
-                    when (val verifyRes = backendRepository.verifyStorePurchase(
-                        userId = user.id,
-                        productId = product.id,
-                        purchaseToken = pData.purchaseToken,
-                        orderId = pData.orderId,
-                        packageName = pData.packageName,
-                        purchaseData = pData.rawPurchaseData,
-                        signature = pData.signature
-                    )) {
-                        is Result.Success -> {
-                            val json = verifyRes.data
-                            val newScore = json.optInt("newTotalScore", user.totalScore)
-                            val awardedPoints = json.optInt("awardedPoints", 0)
-                            val newPanel = json.optString("panelType", user.panelType)
-                            val newMult = json.optInt("multiplier", user.multiplier)
-                            val msg = json.optString("message").ifBlank { "خرید شما با موفقیت تایید و فعال شد." }
-
-                            val updatedUser = user.copy(
-                                totalScore = newScore,
-                                panelType = newPanel,
-                                multiplier = newMult
-                            )
-                            prefs.totalScore = newScore
-                            prefs.saveMembershipSession(newPanel, newMult)
-                            database.userDao().updateScore(user.id, newScore)
-
-                            if (product.productType == "SQUARE_UNLOCK") {
-                                billingManager.consumePurchase(pData.purchaseToken)
-                                val refreshedSquares = backendRepository.getSquares(user.id)
-                                _uiState.update {
-                                    it.copy(
-                                        currentUser = updatedUser,
-                                        squares = refreshedSquares,
-                                        purchasingProductId = null,
-                                        infoMessage = msg,
-                                        awardedPointsModal = if (awardedPoints > 0) awardedPoints else it.awardedPointsModal
-                                    )
-                                }
-                            } else {
-                                _uiState.update {
-                                    it.copy(
-                                        currentUser = updatedUser,
-                                        purchasingProductId = null,
-                                        infoMessage = msg
-                                    )
-                                }
-                                loadMembershipData()
-                            }
-                        }
-                        is Result.Error -> {
-                            _uiState.update {
-                                it.copy(
-                                    purchasingProductId = null,
-                                    errorMessage = verifyRes.message
-                                )
-                            }
-                        }
+                    verifyAndApplyMyketPurchase(user, product, pData)
+                }
+                is BillingResult.Canceled -> {
+                    _uiState.update {
+                        it.copy(
+                            purchasingProductId = null,
+                            errorMessage = billRes.message,
+                            failedPurchaseProduct = product,
+                            canRetryPurchase = true,
+                            purchaseMessageTone = FeedbackTone.INFO
+                        )
                     }
                 }
                 is BillingResult.MyketNotInstalled -> {
                     _uiState.update {
                         it.copy(
                             purchasingProductId = null,
-                            errorMessage = billRes.message
+                            errorMessage = billRes.message,
+                            failedPurchaseProduct = product,
+                            canRetryPurchase = true,
+                            purchaseMessageTone = FeedbackTone.ERROR
                         )
                     }
                 }
@@ -1075,17 +1157,111 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             purchasingProductId = null,
-                            errorMessage = billRes.message
+                            errorMessage = billRes.message,
+                            failedPurchaseProduct = null,
+                            canRetryPurchase = false,
+                            purchaseMessageTone = FeedbackTone.INFO
                         )
                     }
                 }
                 is BillingResult.Error -> {
+                    if (MyketBillingManager.isItemAlreadyOwned(billRes.responseCode)) {
+                        val owned = billingManager.queryPurchases()
+                            .firstOrNull { it.productId == product.myketSku }
+                        if (owned != null && owned.purchaseToken.isNotBlank()) {
+                            verifyAndApplyMyketPurchase(user, product, owned)
+                            return@launch
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             purchasingProductId = null,
-                            errorMessage = billRes.message
+                            errorMessage = billRes.message,
+                            failedPurchaseProduct = if (billRes.isRetryable) product else null,
+                            canRetryPurchase = billRes.isRetryable,
+                            purchaseMessageTone = FeedbackTone.ERROR
                         )
                     }
+                }
+            }
+        }
+    }
+
+    private suspend fun verifyAndApplyMyketPurchase(
+        user: User,
+        product: StoreProduct,
+        pData: PurchaseData
+    ) {
+        pendingVerificationPurchases[product.myketSku] = pData
+        when (val verifyRes = backendRepository.verifyStorePurchase(
+            userId = user.id,
+            productId = product.id,
+            purchaseToken = pData.purchaseToken,
+            orderId = pData.orderId,
+            packageName = pData.packageName,
+            purchaseData = pData.rawPurchaseData,
+            signature = pData.signature
+        )) {
+            is Result.Success -> {
+                pendingVerificationPurchases.remove(product.myketSku)
+                val json = verifyRes.data
+                val newScore = json.optInt("newTotalScore", user.totalScore)
+                val awardedPoints = json.optInt("awardedPoints", 0)
+                val newPanel = json.optString("panelType", user.panelType)
+                val newMult = json.optInt("multiplier", user.multiplier)
+                val msg = json.optString("message").ifBlank { "خرید شما با موفقیت تایید و فعال شد." }
+
+                val updatedUser = user.copy(
+                    totalScore = newScore,
+                    panelType = newPanel,
+                    multiplier = newMult
+                )
+                prefs.totalScore = newScore
+                prefs.saveMembershipSession(newPanel, newMult)
+                database.userDao().updateScore(user.id, newScore)
+
+                if (MyketBillingManager.isConsumableSku(product.myketSku) || product.productType == "SQUARE_UNLOCK") {
+                    billingManager.consumePurchase(
+                        purchaseToken = pData.purchaseToken,
+                        rawPurchaseData = pData.rawPurchaseData,
+                        signature = pData.signature
+                    )
+                    val refreshedSquares = backendRepository.getSquares(user.id)
+                    _uiState.update {
+                        it.copy(
+                            currentUser = updatedUser,
+                            squares = refreshedSquares,
+                            purchasingProductId = null,
+                            failedPurchaseProduct = null,
+                            canRetryPurchase = false,
+                            purchaseMessageTone = FeedbackTone.SUCCESS,
+                            infoMessage = msg,
+                            awardedPointsModal = if (awardedPoints > 0) awardedPoints else it.awardedPointsModal
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            currentUser = updatedUser,
+                            purchasingProductId = null,
+                            failedPurchaseProduct = null,
+                            canRetryPurchase = false,
+                            purchaseMessageTone = FeedbackTone.SUCCESS,
+                            infoMessage = msg
+                        )
+                    }
+                    loadMembershipData()
+                }
+            }
+            is Result.Error -> {
+                _uiState.update {
+                    it.copy(
+                        purchasingProductId = null,
+                        errorMessage = "${verifyRes.message} (پرداخت شما محفوظ است؛ برای تکمیل فعال‌سازی روی تلاش مجدد بزنید.)",
+                        failedPurchaseProduct = product,
+                        canRetryPurchase = true,
+                        purchaseMessageTone = FeedbackTone.ERROR
+                    )
                 }
             }
         }

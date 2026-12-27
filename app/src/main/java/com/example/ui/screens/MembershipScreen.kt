@@ -184,6 +184,9 @@ fun MembershipScreen(
     purchasingProductId: String? = null,
     userPanelType: String? = null,
     userMultiplier: Int? = null,
+    canRetryPurchase: Boolean = false,
+    purchaseMessageTone: FeedbackTone? = null,
+    onRetryPurchase: () -> Unit = {},
     onPurchaseProduct: (StoreProduct) -> Unit = {}
 ) {
     val rawPanelType = userMembership?.optJSONObject("membership")?.optString("panelType")
@@ -331,13 +334,15 @@ fun MembershipScreen(
                 if (!errorMessage.isNullOrBlank()) {
                     LuxuryFeedbackBanner(
                         message = errorMessage,
-                        tone = FeedbackTone.ERROR,
+                        tone = purchaseMessageTone ?: FeedbackTone.ERROR,
+                        durationMs = if (canRetryPurchase) 7_000L else 4_000L,
+                        onRetry = if (canRetryPurchase) onRetryPurchase else null,
                         onDismiss = onDismissMessage
                     )
                 } else if (!infoMessage.isNullOrBlank()) {
                     LuxuryFeedbackBanner(
                         message = infoMessage,
-                        tone = FeedbackTone.SUCCESS,
+                        tone = purchaseMessageTone ?: FeedbackTone.SUCCESS,
                         onDismiss = onDismissMessage
                     )
                 }

@@ -53,6 +53,8 @@ data class MainUiState(
     val infoMessage: String? = null,
     // Ad Playback
     val activePlayingSquare: Int? = null,
+    val failedAdSquareNumber: Int? = null,
+    val canRetryFailedAd: Boolean = false,
     // Celebratory reward dialog
     val awardedPointsModal: Int? = null,
     // Membership panels & Store (Myket IAB)
@@ -61,6 +63,9 @@ data class MainUiState(
     val isMembershipLoading: Boolean = false,
     val storeProducts: List<com.example.model.StoreProduct> = emptyList(),
     val purchasingProductId: String? = null,
+    val failedPurchaseProduct: com.example.model.StoreProduct? = null,
+    val canRetryPurchase: Boolean = false,
+    val purchaseMessageTone: com.example.ui.components.FeedbackTone? = null,
     // Active Competition
     val activeCompetition: com.example.model.CompetitionInfo? = null,
     // Active Home Announcement

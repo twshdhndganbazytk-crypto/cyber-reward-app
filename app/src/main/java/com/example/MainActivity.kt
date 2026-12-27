@@ -175,6 +175,8 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             errorMessage = uiState.errorMessage,
+                                            canRetryFailedAd = uiState.canRetryFailedAd,
+                                            onRetryFailedAd = { act -> viewModel.retryFailedSquare(act) },
                                             onDismissError = { viewModel.clearMessages() },
                                             onSquareClick = { act, square -> viewModel.onSquareClicked(act, square) }
                                         )
@@ -252,6 +254,11 @@ class MainActivity : ComponentActivity() {
                                             purchasingProductId = uiState.purchasingProductId,
                                             userPanelType = uiState.currentUser?.panelType,
                                             userMultiplier = uiState.currentUser?.multiplier,
+                                            canRetryPurchase = uiState.canRetryPurchase,
+                                            purchaseMessageTone = uiState.purchaseMessageTone,
+                                            onRetryPurchase = {
+                                                viewModel.retryFailedPurchase(this@MainActivity)
+                                            },
                                             onPurchaseProduct = { product ->
                                                 viewModel.purchaseStoreProduct(this@MainActivity, product)
                                             }

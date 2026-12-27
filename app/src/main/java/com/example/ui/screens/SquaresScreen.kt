@@ -118,6 +118,8 @@ fun SquaresScreen(
     onPromoBannerVisible: (String) -> Unit = {},
     onPromoBannerClick: (PromoAdBanner) -> Unit = {},
     errorMessage: String? = null,
+    canRetryFailedAd: Boolean = false,
+    onRetryFailedAd: ((Activity) -> Unit)? = null,
     onDismissError: () -> Unit = {},
     onSquareClick: (Activity, AdSquare) -> Unit
 ) {
@@ -250,6 +252,10 @@ fun SquaresScreen(
                 LuxuryFeedbackBanner(
                     message = errorMessage,
                     tone = FeedbackTone.ERROR,
+                    durationMs = 7_000L,
+                    onRetry = if (canRetryFailedAd && activity != null && onRetryFailedAd != null) {
+                        { onRetryFailedAd(activity) }
+                    } else null,
                     onDismiss = onDismissError
                 )
             } else if (!infoMessage.isNullOrBlank()) {

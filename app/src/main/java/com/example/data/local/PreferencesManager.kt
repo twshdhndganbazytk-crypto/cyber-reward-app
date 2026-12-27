@@ -2,6 +2,7 @@ package com.example.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.BuildConfig
 
 class PreferencesManager(context: Context) {
     private val prefs: SharedPreferences =
@@ -28,13 +29,36 @@ class PreferencesManager(context: Context) {
         const val KEY_FEEDBACK_SHOWN = "feedback_dialog_shown"
         const val KEY_FEEDBACK_REWARDED = "feedback_reward_claimed"
 
-        // Adivery Rewarded Ad Credentials
+        // Tapsell Plus Rewarded Ad Configuration (registered package: com.aistudio.reqabat.trophy)
+        const val REGISTERED_PACKAGE_NAME = "com.aistudio.reqabat.trophy"
+        const val DEFAULT_REWARDED_ZONE_NAME = "تبلیغ‌گاه ویدیوی جایزه‌ای ۱۰۰ مربع"
+        const val DEFAULT_REWARDED_ZONE = "6b30c58d355b8a39b613ff8f"
+        // Real App Key must be provided via AI Studio Secrets panel (TAPSELL_APP_KEY) — never hardcode a fake/demo key.
+        const val DEFAULT_TAPSELL_KEY = ""
+        private const val PUBLIC_SAMPLE_TAPSELL_KEY =
+            "alsoatsrtrotpqacegkehkaiieckldhrgsbspqtgqnbrrfccrtbdomgjtahflchkqtqosa"
+
+        fun sanitizeTapsellKey(raw: String?): String {
+            val v = raw?.trim().orEmpty()
+            if (v.isEmpty()) return ""
+            val lower = v.lowercase()
+            if (lower == "placeholder" || lower.contains("your_tapsell") || lower.contains("placeholder")) return ""
+            if (v == PUBLIC_SAMPLE_TAPSELL_KEY) return ""
+            return v
+        }
+
+        fun sanitizeTapsellZone(raw: String?): String {
+            val v = raw?.trim().orEmpty()
+            if (v.isEmpty()) return ""
+            val lower = v.lowercase()
+            if (lower == "placeholder" || lower.contains("your_tapsell") || lower.contains("placeholder")) return ""
+            return v
+        }
+
+        // Legacy Adivery constants retained only for backwards compatibility in preferences storage
         const val DEFAULT_ADIVERY_APP_ID = "d328ba67-ef66-4ab0-b039-1ddea05cabe1"
         const val DEFAULT_ADIVERY_REWARDED_PLACEMENT = "d328ba67-ef66-4ab0-b039-1ddea05cabe1"
 
-        // Legacy Tapsell fallback constants retained for settings compatibility
-        const val DEFAULT_TAPSELL_KEY = "alsoatsrtrotpqacegkehkaiieckldhrgsbspqtgqnbrrfccrtbdomgjtahflchkqtqosa"
-        const val DEFAULT_REWARDED_ZONE = "5cfaa802e8d17f0001ffb28e"
         val DEFAULT_SERVER_URL: String
             get() = com.example.data.remote.ApiConfig.ACTIVE_BASE_URL
         const val DEFAULT_ADMIN_PIN = ""
@@ -80,17 +104,27 @@ class PreferencesManager(context: Context) {
 
     var tapsellAppKey: String
         get() {
-            val v = prefs.getString(KEY_TAPSELL_KEY, DEFAULT_TAPSELL_KEY) ?: DEFAULT_TAPSELL_KEY
-            return if (v.isNotBlank() && !v.contains("your_tapsell") && !v.contains("placeholder")) v else DEFAULT_TAPSELL_KEY
+            val fromPrimary = sanitizeTapsellKey(BuildConfig.TAPSELL_APP_KEY)
+            if (fromPrimary.isNotEmpty()) return fromPrimary
+            val fromAlias = sanitizeTapsellKey(BuildConfig.TAPSELL_KEY)
+            if (fromAlias.isNotEmpty()) return fromAlias
+            val saved = sanitizeTapsellKey(prefs.getString(KEY_TAPSELL_KEY, null))
+            if (saved.isNotEmpty()) return saved
+            return DEFAULT_TAPSELL_KEY
         }
-        set(value) = prefs.edit().putString(KEY_TAPSELL_KEY, value).apply()
+        set(value) = prefs.edit().putString(KEY_TAPSELL_KEY, value.trim()).apply()
 
     var tapsellRewardedZone: String
         get() {
-            val v = prefs.getString(KEY_TAPSELL_ZONE, DEFAULT_REWARDED_ZONE) ?: DEFAULT_REWARDED_ZONE
-            return if (v.isNotBlank() && !v.contains("your_tapsell") && !v.contains("placeholder")) v else DEFAULT_REWARDED_ZONE
+            val fromPrimary = sanitizeTapsellZone(BuildConfig.TAPSELL_REWARDED_ZONE_ID)
+            if (fromPrimary.isNotEmpty()) return fromPrimary
+            val fromAlias = sanitizeTapsellZone(BuildConfig.TAPSELL_ZONE_ID)
+            if (fromAlias.isNotEmpty()) return fromAlias
+            val saved = sanitizeTapsellZone(prefs.getString(KEY_TAPSELL_ZONE, null))
+            if (saved.isNotEmpty()) return saved
+            return DEFAULT_REWARDED_ZONE
         }
-        set(value) = prefs.edit().putString(KEY_TAPSELL_ZONE, value).apply()
+        set(value) = prefs.edit().putString(KEY_TAPSELL_ZONE, value.trim()).apply()
 
     var adiveryAppId: String
         get() {
@@ -126,7 +160,7 @@ class PreferencesManager(context: Context) {
         set(value) = prefs.edit().putString(KEY_ADMIN_PIN, value).apply()
 
     var useTestAds: Boolean
-        get() = false // Production release mode: real Adivery ads active
+        get() = false // Production release mode: real Tapsell Plus rewarded ads active
         set(value) { prefs.edit().putBoolean(KEY_USE_TEST_ADS, false).apply() }
 
     var isFeedbackShown: Boolean
