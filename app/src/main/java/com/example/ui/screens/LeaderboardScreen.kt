@@ -15,28 +15,24 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.LeaderboardEntry
 import com.example.model.PromoAdBanner
 import com.example.model.PromoBannerUrlValidator
+import com.example.ui.components.ChampionshipPodiumSection
 import com.example.ui.components.LuxuryBadge
 import com.example.ui.components.LuxuryBadgeTone
 import com.example.ui.components.LuxuryCard
 import com.example.ui.components.LuxuryEmptyState
-import com.example.ui.components.LuxuryHighlightCard
 import com.example.ui.components.LuxuryLoadingState
 import com.example.ui.components.LuxuryPrimaryButton
 import com.example.ui.components.LuxuryScreenCanvas
@@ -362,115 +358,7 @@ fun LeaderboardScreen(
 
 @Composable
 private fun TopThreePodiumSection(topThree: List<LeaderboardEntry>) {
-    LuxuryHighlightCard(
-        modifier = Modifier.testTag("leaderboard_podium_card"),
-        contentPadding = PaddingValues(18.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "نفرات برتر دوره",
-                style = MaterialTheme.typography.titleSmall,
-                color = GoldLight
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                if (topThree.size > 1) {
-                    PodiumPillar(
-                        entry = topThree[1],
-                        rankColor = SilverAccent,
-                        pillarHeight = 60.dp,
-                        isCrown = false
-                    )
-                }
-
-                if (topThree.isNotEmpty()) {
-                    PodiumPillar(
-                        entry = topThree[0],
-                        rankColor = GoldAccent,
-                        pillarHeight = 82.dp,
-                        isCrown = true
-                    )
-                }
-
-                if (topThree.size > 2) {
-                    PodiumPillar(
-                        entry = topThree[2],
-                        rankColor = BronzeTrophy,
-                        pillarHeight = 48.dp,
-                        isCrown = false
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PodiumPillar(
-    entry: LeaderboardEntry,
-    rankColor: Color,
-    pillarHeight: Dp,
-    isCrown: Boolean
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(96.dp)
-    ) {
-        Icon(
-            imageVector = if (isCrown) Icons.Rounded.WorkspacePremium else Icons.Rounded.EmojiEvents,
-            contentDescription = "رتبه ${entry.rank.toPersianDigits()}",
-            tint = rankColor,
-            modifier = Modifier.size(if (isCrown) 24.dp else 20.dp)
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = entry.displayName,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = WarmWhite,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = formatNumberPersian(entry.totalScore),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = rankColor,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(pillarHeight)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(rankColor.copy(alpha = 0.22f), ObsidianBlack.copy(alpha = 0.45f))
-                    )
-                )
-                .border(
-                    1.dp,
-                    rankColor.copy(alpha = 0.45f),
-                    RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "#${entry.rank.toPersianDigits()}",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = rankColor
-            )
-        }
-    }
+    ChampionshipPodiumSection(topThree = topThree)
 }
 
 @Composable
