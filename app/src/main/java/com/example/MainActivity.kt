@@ -232,6 +232,7 @@ class MainActivity : ComponentActivity() {
                                                 onNavigateToSupport = { viewModel.navigateTo(AppScreen.SUPPORT) },
                                                 onNavigateToMembership = { viewModel.navigateTo(AppScreen.MEMBERSHIP) },
                                                 onNavigateToGuide = { viewModel.navigateTo(AppScreen.GUIDE) },
+                                                onNavigateToReceipts = { viewModel.navigateTo(AppScreen.RECEIPTS) },
                                                 onBack = { viewModel.navigateTo(AppScreen.SQUARES) },
                                                 isTestAdsEnabled = uiState.isTestAdsEnabled,
                                                 onToggleTestAds = { enabled -> viewModel.toggleTestAds(enabled) },
@@ -261,7 +262,8 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onPurchaseProduct = { product ->
                                                 viewModel.purchaseStoreProduct(this@MainActivity, product)
-                                            }
+                                            },
+                                            onOpenReceipts = { viewModel.navigateTo(AppScreen.RECEIPTS) }
                                         )
                                     }
                                     AppScreen.SUPPORT -> {
@@ -271,6 +273,29 @@ class MainActivity : ComponentActivity() {
                                     }
                                     AppScreen.GUIDE -> {
                                         AppGuideScreen(
+                                            onBack = { viewModel.navigateTo(AppScreen.PROFILE) }
+                                        )
+                                    }
+                                    AppScreen.RECEIPTS -> {
+                                        ReceiptsHistoryScreen(
+                                            receipts = uiState.paymentReceipts,
+                                            isExporting = uiState.isExportingReceipt,
+                                            actionMessage = uiState.receiptActionMessage,
+                                            actionIsError = uiState.receiptActionIsError,
+                                            onDismissActionMessage = { viewModel.clearReceiptActionMessage() },
+                                            onViewReceipt = { receipt -> viewModel.openReceipt(receipt) },
+                                            onSaveReceiptImage = { receipt ->
+                                                viewModel.saveReceiptToGallery(receipt)
+                                            },
+                                            onShareReceiptImage = { receipt ->
+                                                viewModel.shareReceipt(receipt) { chooserIntent ->
+                                                    try {
+                                                        startActivity(chooserIntent)
+                                                    } catch (_: android.content.ActivityNotFoundException) {
+                                                        viewModel.showErrorMessage("برنامه‌ای برای اشتراک‌گذاری این تصویر یافت نشد.")
+                                                    }
+                                                }
+                                            },
                                             onBack = { viewModel.navigateTo(AppScreen.PROFILE) }
                                         )
                                     }
@@ -349,6 +374,30 @@ class MainActivity : ComponentActivity() {
                                 RewardCelebrationModal(
                                     pointsAwarded = points,
                                     onDismiss = { viewModel.dismissRewardModal() }
+                                )
+                            }
+
+                            // Official Digital Payment Receipt Modal (Real Myket payments, PNG image only)
+                            uiState.activeReceipt?.takeIf { !it.isTest }?.let { receipt ->
+                                ReceiptDetailModal(
+                                    receipt = receipt,
+                                    isExporting = uiState.isExportingReceipt,
+                                    actionMessage = uiState.receiptActionMessage,
+                                    actionIsError = uiState.receiptActionIsError,
+                                    onDismissActionMessage = { viewModel.clearReceiptActionMessage() },
+                                    onSaveImage = { target ->
+                                        viewModel.saveReceiptToGallery(target)
+                                    },
+                                    onShareImage = { target ->
+                                        viewModel.shareReceipt(target) { chooserIntent ->
+                                            try {
+                                                startActivity(chooserIntent)
+                                            } catch (_: android.content.ActivityNotFoundException) {
+                                                viewModel.showErrorMessage("برنامه‌ای برای اشتراک‌گذاری این تصویر یافت نشد.")
+                                            }
+                                        }
+                                    },
+                                    onDismiss = { viewModel.dismissReceipt() }
                                 )
                             }
 

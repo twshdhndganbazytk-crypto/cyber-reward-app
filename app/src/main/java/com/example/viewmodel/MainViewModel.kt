@@ -8,7 +8,12 @@ import com.example.ads.AdPlaybackState
 import com.example.ads.TapsellAdsManager
 import com.example.billing.BillingResult
 import com.example.billing.MyketBillingManager
+import com.example.billing.PaymentMode
+import com.example.billing.PaymentModeManager
 import com.example.billing.PurchaseData
+import com.example.receipt.PaymentReceipt
+import com.example.receipt.PaymentReceiptRepository
+import com.example.receipt.ReceiptStorageAndShare
 import com.example.ui.components.FeedbackTone
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesManager
@@ -37,8 +42,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val backendRepository = BackendRepository(application, database, prefs)
     val tapsellAdsManager = TapsellAdsManager(application, prefs)
     val billingManager = MyketBillingManager(application)
+    val receiptRepository = PaymentReceiptRepository(database.paymentReceiptDao())
+    val paymentModeManager = PaymentModeManager(prefs)
 
-    private val _uiState = MutableStateFlow(MainUiState())
+    private val _uiState = MutableStateFlow(
+        MainUiState(activePaymentMode = paymentModeManager.activeMode)
+    )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     private val _authUiState = MutableStateFlow(AuthUiState())
@@ -46,6 +55,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var countdownJob: Job? = null
     private var otpTimerJob: Job? = null
+    private var receiptsObserverJob: Job? = null
 
     var isTickerEnabled: Boolean = true
         set(value) {
@@ -58,6 +68,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     init {
+        paymentModeManager.ensureProductionMode()
+        viewModelScope.launch {
+            receiptRepository.purgeTestReceipts()
+        }
         val initialCachedLogin = backendRepository.parseCachedLoginNotification()
         if (initialCachedLogin != null) {
             _uiState.update { it.copy(loginNotification = initialCachedLogin) }
@@ -113,10 +127,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 rewardAppearance = cachedAppearance,
                 hasCompletedFirstBatchSync = prefs.hasCompletedFirstBatchSync,
                 currentScreen = AppScreen.SQUARES,
-                isTestAdsEnabled = prefs.useTestAds
+                isTestAdsEnabled = prefs.useTestAds,
+                activePaymentMode = paymentModeManager.activeMode
             )
         }
         com.example.CompetitionReminderManager.onUserAuthenticated(getApplication())
+        observeReceiptsForUser(user.id)
         preloadCachedHistories(user.id)
         refreshData()
     }
@@ -230,6 +246,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             loadLeaderboard()
         } else if (screen == AppScreen.MEMBERSHIP) {
             loadMembershipData()
+        } else if (screen == AppScreen.RECEIPTS) {
+            val uid = _uiState.value.currentUser?.id.orEmpty()
+            if (uid.isNotBlank() && receiptsObserverJob?.isActive != true) {
+                observeReceiptsForUser(uid)
+            }
         } else if (screen == AppScreen.SQUARES) {
             val user = _uiState.value.currentUser
             if (user != null) {
@@ -843,6 +864,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         phoneNumber = user.phoneNumber.ifBlank { cleanPhone }
                     )
                     com.example.WelcomeVoicePlayer.playWelcomeVoice(getApplication())
+                    observeReceiptsForUser(user.id)
                     preloadCachedHistories(user.id)
                     refreshData()
                 }
@@ -927,6 +949,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         phoneNumber = user.phoneNumber.ifBlank { state.phoneNumber }
                     )
                     com.example.WelcomeVoicePlayer.playWelcomeVoice(getApplication())
+                    observeReceiptsForUser(user.id)
                     preloadCachedHistories(user.id)
                     refreshData()
                 }
@@ -942,11 +965,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cachedLogin = backendRepository.parseCachedLoginNotification()
         com.example.CompetitionReminderManager.onUserLoggedOut(getApplication())
         com.example.SquaresSyncScheduler.cancelMidnightSync(getApplication())
+        receiptsObserverJob?.cancel()
+        receiptsObserverJob = null
         prefs.clearSession()
         _uiState.update {
             MainUiState(
                 currentScreen = AppScreen.AUTH,
-                loginNotification = cachedLogin ?: currentLoginNotif
+                loginNotification = cachedLogin ?: currentLoginNotif,
+                activePaymentMode = paymentModeManager.activeMode
             )
         }
         fetchLoginNotification()
@@ -1220,6 +1246,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 prefs.saveMembershipSession(newPanel, newMult)
                 database.userDao().updateScore(user.id, newScore)
 
+                val realReceipt = PaymentReceipt(
+                    receiptId = "rcpt_${pData.purchaseToken.take(12)}_${System.currentTimeMillis()}",
+                    userId = user.id,
+                    productId = product.id,
+                    productTitle = product.title,
+                    productType = product.productType,
+                    amountToman = product.priceToman,
+                    trackingNumber = pData.orderId.ifBlank { pData.purchaseToken.take(16) },
+                    transactionId = pData.purchaseToken,
+                    description = "خرید تاییدشده «${product.title}» از طریق درگاه رسمی مایکت",
+                    paymentMethod = PaymentReceipt.PAYMENT_METHOD_MYKET,
+                    paidAtMs = System.currentTimeMillis(),
+                    isTest = false,
+                    multiplierApplied = newMult,
+                    pointsAwarded = awardedPoints,
+                    statusLabel = "موفق"
+                )
+                receiptRepository.saveReceipt(realReceipt)
+
                 if (MyketBillingManager.isConsumableSku(product.myketSku) || product.productType == "SQUARE_UNLOCK") {
                     billingManager.consumePurchase(
                         purchaseToken = pData.purchaseToken,
@@ -1236,7 +1281,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             canRetryPurchase = false,
                             purchaseMessageTone = FeedbackTone.SUCCESS,
                             infoMessage = msg,
-                            awardedPointsModal = if (awardedPoints > 0) awardedPoints else it.awardedPointsModal
+                            awardedPointsModal = if (awardedPoints > 0) awardedPoints else it.awardedPointsModal,
+                            activeReceipt = realReceipt,
+                            receiptActionMessage = null,
+                            receiptActionIsError = false
                         )
                     }
                 } else {
@@ -1247,7 +1295,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             failedPurchaseProduct = null,
                             canRetryPurchase = false,
                             purchaseMessageTone = FeedbackTone.SUCCESS,
-                            infoMessage = msg
+                            infoMessage = msg,
+                            activeReceipt = realReceipt,
+                            receiptActionMessage = null,
+                            receiptActionIsError = false
                         )
                     }
                     loadMembershipData()
@@ -1262,6 +1313,124 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         canRetryPurchase = true,
                         purchaseMessageTone = FeedbackTone.ERROR
                     )
+                }
+            }
+        }
+    }
+
+    // ====================================================================
+    // Offline Official Digital Payment Receipts (PNG image only)
+    // ====================================================================
+
+    private fun observeReceiptsForUser(userId: String) {
+        if (userId.isBlank()) return
+        receiptsObserverJob?.cancel()
+        receiptsObserverJob = viewModelScope.launch {
+            receiptRepository.observeReceiptsForUser(userId).collect { list ->
+                _uiState.update { it.copy(paymentReceipts = list) }
+            }
+        }
+    }
+
+    fun openReceipt(receipt: PaymentReceipt) {
+        if (receipt.isTest) return
+        _uiState.update {
+            it.copy(
+                activeReceipt = receipt,
+                receiptActionMessage = null,
+                receiptActionIsError = false
+            )
+        }
+    }
+
+    fun dismissReceipt() {
+        _uiState.update {
+            it.copy(
+                activeReceipt = null,
+                receiptActionMessage = null,
+                receiptActionIsError = false
+            )
+        }
+    }
+
+    fun clearReceiptActionMessage() {
+        _uiState.update {
+            it.copy(receiptActionMessage = null, receiptActionIsError = false)
+        }
+    }
+
+    fun saveReceiptToGallery(receipt: PaymentReceipt) {
+        if (receipt.isTest || _uiState.value.isExportingReceipt) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isExportingReceipt = true, receiptActionMessage = null, receiptActionIsError = false)
+            }
+            val res = ReceiptStorageAndShare.saveToGallery(getApplication(), receipt)
+            res.fold(
+                onSuccess = { exported ->
+                    _uiState.update {
+                        it.copy(
+                            isExportingReceipt = false,
+                            receiptActionMessage = exported.savedLocationMessage,
+                            receiptActionIsError = false
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isExportingReceipt = false,
+                            receiptActionMessage = "خطا در ذخیره تصویر رسید: ${err.message ?: "نامشخص"}",
+                            receiptActionIsError = true
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun shareReceipt(
+        receipt: PaymentReceipt,
+        onIntentReady: (android.content.Intent) -> Unit
+    ) {
+        if (receipt.isTest || _uiState.value.isExportingReceipt) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isExportingReceipt = true, receiptActionMessage = null, receiptActionIsError = false)
+            }
+            val res = ReceiptStorageAndShare.prepareShareIntent(getApplication(), receipt)
+            res.fold(
+                onSuccess = { chooserIntent ->
+                    _uiState.update {
+                        it.copy(
+                            isExportingReceipt = false,
+                            receiptActionMessage = "تصویر رسید آماده اشتراک‌گذاری شد.",
+                            receiptActionIsError = false
+                        )
+                    }
+                    onIntentReady(chooserIntent)
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isExportingReceipt = false,
+                            receiptActionMessage = "خطا در آماده‌سازی تصویر رسید: ${err.message ?: "نامشخص"}",
+                            receiptActionIsError = true
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun deleteReceipt(receiptId: String) {
+        viewModelScope.launch {
+            receiptRepository.deleteReceipt(receiptId)
+            _uiState.update { state ->
+                if (state.activeReceipt?.receiptId == receiptId) {
+                    state.copy(activeReceipt = null)
+                } else {
+                    state
                 }
             }
         }

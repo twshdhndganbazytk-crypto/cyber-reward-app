@@ -23,6 +23,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_SERVER_URL = "server_api_url"
         private const val KEY_ADMIN_PIN = "admin_security_pin"
         private const val KEY_USE_TEST_ADS = "use_test_ads_mode"
+        private const val KEY_PAYMENT_MODE = "payment_mode_selection"
         private const val KEY_SUPABASE_URL = "supabase_url"
         private const val KEY_SUPABASE_ANON_KEY = "supabase_anon_key"
 
@@ -162,6 +163,12 @@ class PreferencesManager(context: Context) {
     var useTestAds: Boolean
         get() = false // Production release mode: real Tapsell Plus rewarded ads active
         set(value) { prefs.edit().putBoolean(KEY_USE_TEST_ADS, false).apply() }
+
+    var paymentModeName: String
+        get() = com.example.billing.PaymentMode.MYKET_MODE.name
+        set(_) {
+            prefs.edit().putString(KEY_PAYMENT_MODE, com.example.billing.PaymentMode.MYKET_MODE.name).apply()
+        }
 
     var isFeedbackShown: Boolean
         get() {

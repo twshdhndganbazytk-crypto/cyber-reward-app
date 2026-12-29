@@ -15,7 +15,8 @@ enum class AppScreen {
     PROFILE,
     MEMBERSHIP,
     SUPPORT,
-    GUIDE
+    GUIDE,
+    RECEIPTS
 }
 
 enum class AuthMode {
@@ -95,6 +96,13 @@ data class MainUiState(
     val hasCompletedFirstBatchSync: Boolean = false,
     val isSubmittingPendingBatch: Boolean = false,
     // Developer & Sandbox Mode
-    val isTestAdsEnabled: Boolean = false
+    val isTestAdsEnabled: Boolean = false,
+    // Digital Payment Receipts (100% offline Room) & Sandbox Payment Mode
+    val activeReceipt: com.example.receipt.PaymentReceipt? = null,
+    val paymentReceipts: List<com.example.receipt.PaymentReceipt> = emptyList(),
+    val activePaymentMode: com.example.billing.PaymentMode = com.example.billing.PaymentMode.MYKET_MODE,
+    val isExportingReceipt: Boolean = false,
+    val receiptActionMessage: String? = null,
+    val receiptActionIsError: Boolean = false
 )
 

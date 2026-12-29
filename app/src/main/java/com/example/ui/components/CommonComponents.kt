@@ -287,7 +287,8 @@ fun AppBottomNavigation(
                             val isSelected = currentScreen == tab.screen ||
                                 (tab.screen == AppScreen.PROFILE &&
                                     (currentScreen == AppScreen.SUPPORT ||
-                                        currentScreen == AppScreen.GUIDE))
+                                        currentScreen == AppScreen.GUIDE ||
+                                        currentScreen == AppScreen.RECEIPTS))
                             BottomNavItem(
                                 selected = isSelected,
                                 icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon,

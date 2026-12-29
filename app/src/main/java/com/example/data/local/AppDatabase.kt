@@ -14,9 +14,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CycleEntity::class,
         AdLogEntity::class,
         PurchaseHistoryEntity::class,
-        RewardClaimHistoryEntity::class
+        RewardClaimHistoryEntity::class,
+        PaymentReceiptEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,6 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun adLogDao(): AdLogDao
     abstract fun purchaseHistoryDao(): PurchaseHistoryDao
     abstract fun rewardClaimHistoryDao(): RewardClaimHistoryDao
+    abstract fun paymentReceiptDao(): PaymentReceiptDao
 
     companion object {
         @Volatile
@@ -82,13 +84,46 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `payment_receipts` (
+                        `receiptId` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `productId` TEXT NOT NULL,
+                        `productTitle` TEXT NOT NULL,
+                        `productType` TEXT NOT NULL,
+                        `amountToman` INTEGER NOT NULL,
+                        `trackingNumber` TEXT NOT NULL,
+                        `transactionId` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `paymentMethod` TEXT NOT NULL,
+                        `paidAtMs` INTEGER NOT NULL,
+                        `isTest` INTEGER NOT NULL,
+                        `multiplierApplied` INTEGER NOT NULL,
+                        `pointsAwarded` INTEGER NOT NULL,
+                        `statusLabel` TEXT NOT NULL,
+                        PRIMARY KEY(`receiptId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_payment_receipts_userId_paidAtMs` ON `payment_receipts` (`userId`, `paidAtMs`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_payment_receipts_transactionId` ON `payment_receipts` (`transactionId`)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "reqabat_jayezah.db"
-                ).addMigrations(MIGRATION_1_2)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance

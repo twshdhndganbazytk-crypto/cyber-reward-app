@@ -54,12 +54,14 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       buildConfigField("boolean", "USE_CLOUDFLARE_TEST_API", "false")
+      buildConfigField("boolean", "ALLOW_SANDBOX_PAYMENT", "false")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      buildConfigField("boolean", "ALLOW_SANDBOX_PAYMENT", "false")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")

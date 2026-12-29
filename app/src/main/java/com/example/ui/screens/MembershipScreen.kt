@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Star
@@ -187,7 +188,8 @@ fun MembershipScreen(
     canRetryPurchase: Boolean = false,
     purchaseMessageTone: FeedbackTone? = null,
     onRetryPurchase: () -> Unit = {},
-    onPurchaseProduct: (StoreProduct) -> Unit = {}
+    onPurchaseProduct: (StoreProduct) -> Unit = {},
+    onOpenReceipts: (() -> Unit)? = null
 ) {
     val rawPanelType = userMembership?.optJSONObject("membership")?.optString("panelType")
         ?: userMembership?.optString("panelType")
@@ -242,15 +244,31 @@ fun MembershipScreen(
                 onBack = onBack,
                 backTestTag = "btn_store_back",
                 trailingContent = {
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "به‌روزرسانی فروشگاه",
-                            tint = GoldLight
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onOpenReceipts != null) {
+                            IconButton(
+                                onClick = onOpenReceipts,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("btn_store_receipts")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ReceiptLong,
+                                    contentDescription = "رسیدهای پرداخت من",
+                                    tint = GoldLight
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onRefresh,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "به‌روزرسانی فروشگاه",
+                                tint = GoldLight
+                            )
+                        }
                     }
                 }
             )

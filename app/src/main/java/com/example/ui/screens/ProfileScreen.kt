@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.Person
@@ -58,10 +59,10 @@ import com.example.ui.components.LuxuryCard
 import com.example.ui.components.LuxuryHairlineDivider
 import com.example.ui.components.LuxuryHighlightCard
 import com.example.ui.components.LuxuryScreenCanvas
-import com.example.ui.components.PromoAdBannerSection
 import com.example.ui.components.LuxurySecondaryButton
 import com.example.ui.components.LuxuryTierBadge
 import com.example.ui.components.LuxuryTopBar
+import com.example.ui.components.PromoAdBannerSection
 import com.example.ui.components.formatNumberPersian
 import com.example.ui.components.formatPhonePersian
 import com.example.ui.components.toPersianDigits
@@ -79,6 +80,7 @@ fun ProfileScreen(
     onNavigateToSupport: () -> Unit = {},
     onNavigateToMembership: () -> Unit = {},
     onNavigateToGuide: () -> Unit = {},
+    onNavigateToReceipts: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     isTestAdsEnabled: Boolean = false,
     onToggleTestAds: (Boolean) -> Unit = {},
@@ -241,6 +243,13 @@ fun ProfileScreen(
                         icon = Icons.Outlined.WorkspacePremium,
                         onClick = onNavigateToMembership,
                         modifier = Modifier.testTag("btn_profile_store")
+                    )
+                    LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    ProfileMenuRow(
+                        title = "رسیدهای پرداخت من",
+                        icon = Icons.Outlined.ReceiptLong,
+                        onClick = onNavigateToReceipts,
+                        modifier = Modifier.testTag("btn_profile_receipts")
                     )
                     LuxuryHairlineDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     ProfileMenuRow(
