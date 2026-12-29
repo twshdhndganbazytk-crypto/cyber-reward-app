@@ -3,11 +3,9 @@ package com.example.ui.screens
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,17 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,12 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -60,7 +52,6 @@ import com.example.ui.components.LuxuryHairlineDivider
 import com.example.ui.components.LuxuryHighlightCard
 import com.example.ui.components.LuxuryPrimaryButton
 import com.example.ui.components.LuxuryScreenCanvas
-import com.example.ui.components.LuxurySecondaryButton
 import com.example.ui.components.LuxuryTopBar
 import com.example.ui.theme.*
 
@@ -69,11 +60,13 @@ fun SupportScreen(
     onBackToHome: () -> Unit
 ) {
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
     val supportEmail = stringResource(R.string.support_email)
     val screenTitle = stringResource(R.string.support_email_title)
     val sendLabel = stringResource(R.string.support_send_email)
-    val copyLabel = stringResource(R.string.support_copy_email)
+    val emailSubject = stringResource(R.string.support_email_subject)
+    val emailBody = stringResource(R.string.support_email_body)
+    val noAppError = stringResource(R.string.support_email_no_app_error)
+    val openError = stringResource(R.string.support_email_open_error)
 
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var feedbackTone by remember { mutableStateOf(FeedbackTone.SUCCESS) }
@@ -84,9 +77,12 @@ fun SupportScreen(
 
     val openEmailClient = {
         val mailUri = Uri.parse(
-            "mailto:$supportEmail?subject=${Uri.encode("درخواست پشتیبانی - باشگاه رقابت")}"
+            "mailto:$supportEmail?subject=${Uri.encode(emailSubject)}&body=${Uri.encode(emailBody)}"
         )
         val emailIntent = Intent(Intent.ACTION_SENDTO, mailUri).apply {
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(supportEmail))
+            putExtra(Intent.EXTRA_SUBJECT, emailSubject)
+            putExtra(Intent.EXTRA_TEXT, emailBody)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
@@ -96,24 +92,18 @@ fun SupportScreen(
             context.startActivity(chooser)
         } catch (_: ActivityNotFoundException) {
             feedbackTone = FeedbackTone.ERROR
-            feedbackMessage = "برنامه ایمیل روی دستگاه یافت نشد. می‌توانید آدرس $supportEmail را کپی کنید."
+            feedbackMessage = noAppError
         } catch (_: Exception) {
             feedbackTone = FeedbackTone.ERROR
-            feedbackMessage = "امکان باز کردن برنامه ایمیل نبود. از دکمه کپی آدرس استفاده کنید."
+            feedbackMessage = openError
         }
-    }
-
-    val copyEmailAddress = {
-        clipboardManager.setText(AnnotatedString(supportEmail))
-        feedbackTone = FeedbackTone.SUCCESS
-        feedbackMessage = "آدرس ایمیل پشتیبانی کپی شد: $supportEmail"
     }
 
     LuxuryScreenCanvas {
         Column(modifier = Modifier.fillMaxSize()) {
             LuxuryTopBar(
                 title = screenTitle,
-                subtitle = "ارتباط مستقیم از طریق ایمیل",
+                subtitle = "ارسال پیام آماده با یک لمس",
                 onBack = onBackToHome,
                 backTestTag = "btn_support_back"
             )
@@ -160,7 +150,7 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "پشتیبانی فقط از طریق ایمیل",
+                            text = "تماس سریع با پشتیبانی",
                             style = MaterialTheme.typography.titleLarge,
                             color = WarmWhite,
                             textAlign = TextAlign.Center
@@ -169,63 +159,19 @@ fun SupportScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "برای طرح پرسش‌ها، پیگیری امتیازها یا جوایز و ارسال پیشنهاد، پیام خود را مستقیماً به نشانی ایمیل رسمی پشتیبانی بفرستید.",
+                            text = "با لمس دکمه زیر، برنامه ایمیل گوشی شما با یک متن آماده باز می‌شود. کافی است درخواست خود را بنویسید و دکمه ارسال را بزنید.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(18.dp))
-
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { copyEmailAddress() }
-                                .testTag("card_support_email_address"),
-                            color = ObsidianBlack.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, LuxuryBorderStrong)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Email,
-                                    contentDescription = null,
-                                    tint = GoldLight,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = supportEmail,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = GoldLight,
-                                    modifier = Modifier.testTag("support_email_text")
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(18.dp))
+                        Spacer(modifier = Modifier.height(22.dp))
 
                         LuxuryPrimaryButton(
                             text = sendLabel,
                             icon = Icons.AutoMirrored.Rounded.Send,
                             onClick = openEmailClient,
                             modifier = Modifier.testTag("btn_support_send_email")
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        LuxurySecondaryButton(
-                            text = copyLabel,
-                            icon = Icons.Rounded.ContentCopy,
-                            onClick = copyEmailAddress,
-                            modifier = Modifier.testTag("btn_support_copy_email")
                         )
                     }
                 }
@@ -246,7 +192,7 @@ fun SupportScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "نکات ارسال ایمیل برای پاسخگویی سریع‌تر",
+                            text = "مراحل ارسال پیام",
                             style = MaterialTheme.typography.titleSmall,
                             color = WarmWhite
                         )
@@ -256,9 +202,11 @@ fun SupportScreen(
                     LuxuryHairlineDivider()
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    SupportEmailTipRow(text = "شماره تلفن همراه ثبت‌شده در حساب کاربری خود را در متن ایمیل بنویسید.")
+                    SupportEmailTipRow(text = "دکمه «ارسال ایمیل به پشتیبانی» را لمس کنید تا ایمیل آماده باز شود.")
                     Spacer(modifier = Modifier.height(8.dp))
-                    SupportEmailTipRow(text = "در صورت پیگیری جایزه یا امتیاز، عنوان دقیق موضوع را در ایمیل ذکر کنید.")
+                    SupportEmailTipRow(text = "توضیح کوتاه درخواست و شماره تلفن همراه حساب خود را وارد کنید.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SupportEmailTipRow(text = "در پایان، فقط دکمه ارسال را داخل برنامه ایمیل بزنید.")
                 }
 
                 Spacer(modifier = Modifier.height(104.dp))

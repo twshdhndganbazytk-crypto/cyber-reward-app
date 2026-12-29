@@ -11,10 +11,13 @@
     <string name="nav_store">فروشگاه</string>
     <string name="nav_profile">پروفایل</string>
     <string name="nav_support">پشتیبانی</string>
-    <string name="support_email">y08480561@gmail.com</string>
-    <string name="support_email_title">پشتیبانی ایمیلی</string>
+    <string name="support_email">twshdhndganbazytk@gmail.com</string>
+    <string name="support_email_title">پشتیبانی</string>
     <string name="support_send_email">ارسال ایمیل به پشتیبانی</string>
-    <string name="support_copy_email">کپی آدرس ایمیل</string>
+    <string name="support_email_subject">درخواست پشتیبانی - رقابت کن، جایزه ببر</string>
+    <string name="support_email_body">سلام تیم پشتیبانی،\n\nشرح درخواست یا مشکل من:\n\n\nشماره تلفن همراه ثبت‌شده در حساب:\nنام و نام خانوادگی:\nموضوع (امتیاز / جایزه / پرداخت / سایر):\n\nبا تشکر</string>
+    <string name="support_email_no_app_error">برنامه ایمیل روی دستگاه شما یافت نشد. لطفاً یک برنامه ایمیل (مانند Gmail) نصب یا فعال کنید و دوباره تلاش نمایید.</string>
+    <string name="support_email_open_error">در حال حاضر امکان باز کردن برنامه ایمیل نبود. لطفاً دوباره تلاش کنید.</string>
 
     <!-- Auth -->
     <string name="register_title">ورود و عضویت در باشگاه رقابت</string>

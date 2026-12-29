@@ -409,7 +409,7 @@ private fun PendingSquaresSendPanel(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "برای کاهش مصرف سرور، بار اول حداقل ۵ مربع ببینید و سپس دکمه «ارسال» را بزنید. پس از آن هر تعداد مربع قابل ارسال است.",
+                    text = "بار اول حداقل ۵ مربع را ببینید و سپس دکمه «ارسال» را بزنید. پس از آن هر تعداد مربع قابل ارسال است.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                     modifier = Modifier.weight(1f)
