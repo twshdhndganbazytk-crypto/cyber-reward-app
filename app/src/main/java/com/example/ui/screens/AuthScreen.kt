@@ -151,7 +151,41 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Prominent Welcome & Irancell Internet Notice (always visible before registration)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .testTag("auth_irancell_welcome_notice"),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF211A0C),
+                border = BorderStroke(1.2.dp, GoldAccent.copy(alpha = 0.72f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SignalCellularAlt,
+                        contentDescription = null,
+                        tint = GoldLight,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "خوش آمدید کاربر! باتوجه، خواهشاً با اینترنت ایرانسل وارد برنامه شوید.",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                        color = WarmWhite,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Quiet, Single-Layer Collapsible Irancell Strip (no nested cards)
             if (loginNotification.isVisible) {

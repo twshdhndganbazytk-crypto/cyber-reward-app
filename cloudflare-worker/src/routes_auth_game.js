@@ -47,6 +47,17 @@ async function sendSmsViaKavenegar(env, phoneNumber, otp) {
   throw new Error(data?.return?.message || 'خطا در ارسال پیامک از طریق درگاه کاوه‌نگار');
 }
 
+function normalizeIranPhone(raw) {
+  const ascii = String(raw || '')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/\D/g, '');
+  if (ascii.startsWith('00989') && ascii.length === 14) return `0${ascii.slice(4)}`;
+  if (ascii.startsWith('989') && ascii.length === 12) return `0${ascii.slice(2)}`;
+  if (ascii.startsWith('9') && ascii.length === 10) return `0${ascii}`;
+  return ascii;
+}
+
 export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
   const method = request.method.toUpperCase();
 
@@ -55,12 +66,12 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
     const body = await readJsonBody(request);
     if (!body) return jsonResponse({ error: 'فرمت JSON نامعتبر است.' }, 400);
 
-    const { phoneNumber, password, firstName, lastName } = body;
-    if (!phoneNumber || !/^09\d{9}$/.test(String(phoneNumber).trim())) {
+    const { password, firstName, lastName } = body;
+    const cleanPhone = normalizeIranPhone(body.phoneNumber);
+    if (!cleanPhone || !/^09\d{9}$/.test(cleanPhone)) {
       return jsonResponse({ error: 'شماره موبایل وارد شده باید ۱۱ رقمی و با 09 شروع شود.' }, 400);
     }
 
-    const cleanPhone = String(phoneNumber).trim();
     const inputPass = String(password || '').trim();
 
     const rate = await checkRateLimit(db, `login:${cleanPhone}`, 20, 5 * 60 * 1000);
@@ -251,8 +262,8 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
     const body = await readJsonBody(request);
     if (!body) return jsonResponse({ error: 'فرمت JSON نامعتبر است.' }, 400);
 
-    const { firstName, lastName, phoneNumber, otpCode } = body;
-    const cleanPhone = String(phoneNumber || '').trim();
+    const { firstName, lastName, otpCode } = body;
+    const cleanPhone = normalizeIranPhone(body.phoneNumber);
     const cleanOtp = String(otpCode || '').trim();
     if (!cleanPhone || !cleanOtp) {
       return jsonResponse({ error: 'اطلاعات ورودی ناقص است.' }, 400);
@@ -726,12 +737,12 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
     let results = [];
     try {
       results = await db.queryAll(
-        `SELECT u.id AS user_id, u.first_name, u.last_name,
+        `SELECT u.id AS user_id, u.phone_number, u.first_name, u.last_name,
                 COALESCE(s.total_score, u.total_score, 0) AS ts, u.created_at
          FROM users u
          LEFT JOIN user_scores s ON u.id = s.user_id
          ORDER BY ts DESC, u.created_at ASC, u.id ASC
-         LIMIT 100`
+         LIMIT 200`
       );
     } catch (err) {
       console.error('[Leaderboard Query Error]', err);
@@ -741,15 +752,23 @@ export async function handleAuthAndGameRoutes(request, env, url, pathname, db) {
       });
     }
 
-    const leaderboard = (results || []).map((row, index) => {
+    const seenKeys = new Set();
+    const leaderboard = [];
+    for (const row of (results || [])) {
+      const dedupKey = normalizeIranPhone(row.phone_number) || row.user_id;
+      if (dedupKey && seenKeys.has(dedupKey)) {
+        continue;
+      }
+      if (dedupKey) seenKeys.add(dedupKey);
       const fullName = `${row.first_name || 'کاربر'} ${row.last_name || ''}`.trim() || 'کاربر مسابقه';
-      return {
-        rank: index + 1,
+      leaderboard.push({
+        rank: leaderboard.length + 1,
         displayName: fullName,
         totalScore: Number(row.ts || row.total_score || 0),
         isCurrentUser: Boolean(authenticatedUserId && row.user_id === authenticatedUserId)
-      };
-    });
+      });
+      if (leaderboard.length >= 100) break;
+    }
 
     return jsonResponse({ leaderboard }, 200, {
       'Cache-Control': 'no-cache, no-store, must-revalidate',

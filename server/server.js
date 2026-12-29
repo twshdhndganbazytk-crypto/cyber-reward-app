@@ -1361,9 +1361,21 @@ function hashUserPassword(pass) {
 // ====================================================================
 // 1. Direct Secure Authentication (Stored in PostgreSQL public.users)
 // ====================================================================
+function normalizeIranPhone(raw) {
+  const ascii = String(raw || '')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/\D/g, '');
+  if (ascii.startsWith('00989') && ascii.length === 14) return `0${ascii.slice(4)}`;
+  if (ascii.startsWith('989') && ascii.length === 12) return `0${ascii.slice(2)}`;
+  if (ascii.startsWith('9') && ascii.length === 10) return `0${ascii}`;
+  return ascii;
+}
+
 app.post('/api/auth/login', ensureDatabaseReady, async (req, res) => {
   try {
-    const { phoneNumber, password, firstName, lastName } = req.body;
+    const { password, firstName, lastName } = req.body;
+    const phoneNumber = normalizeIranPhone(req.body.phoneNumber);
     if (!phoneNumber || !/^09\d{9}$/.test(phoneNumber)) {
       return res.status(400).json({ error: "شماره موبایل وارد شده باید ۱۱ رقمی و با 09 شروع شود." });
     }
@@ -1586,7 +1598,8 @@ app.post('/api/auth/otp/request', async (req, res) => {
 // ====================================================================
 app.post('/api/auth/otp/verify', ensureDatabaseReady, async (req, res) => {
   try {
-    const { firstName, lastName, phoneNumber, otpCode } = req.body;
+    const { firstName, lastName, otpCode } = req.body;
+    const phoneNumber = normalizeIranPhone(req.body.phoneNumber);
     if (!phoneNumber || !otpCode) {
       return res.status(400).json({ error: "اطلاعات ورودی ناقص است." });
     }
@@ -2534,6 +2547,7 @@ app.get('/api/leaderboard', ensureDatabaseReady, async (req, res) => {
     const result = await pool.query(`
       SELECT 
         u.id AS user_id,
+        u.phone_number,
         u.first_name,
         u.last_name,
         COALESCE(s.total_score, u.total_score, 0) AS total_score,
@@ -2541,21 +2555,29 @@ app.get('/api/leaderboard', ensureDatabaseReady, async (req, res) => {
       FROM public.users u
       LEFT JOIN public.user_scores s ON u.id = s.user_id
       ORDER BY total_score DESC, u.created_at ASC, u.id ASC
-      LIMIT 100
+      LIMIT 200
     `);
 
-    const leaderboard = result.rows.map((row, index) => {
+    const seenKeys = new Set();
+    const leaderboard = [];
+    for (const row of result.rows) {
+      const dedupKey = normalizeIranPhone(row.phone_number) || row.user_id;
+      if (dedupKey && seenKeys.has(dedupKey)) {
+        continue;
+      }
+      if (dedupKey) seenKeys.add(dedupKey);
       const fName = row.first_name || 'کاربر';
       const lName = row.last_name || '';
       const fullName = `${fName} ${lName}`.trim();
-      return {
-        rank: index + 1,
+      leaderboard.push({
+        rank: leaderboard.length + 1,
         userId: row.user_id,
         displayName: fullName || 'کاربر مسابقه',
         totalScore: Number(row.total_score),
         isCurrentUser: row.user_id === currentUserId
-      };
-    });
+      });
+      if (leaderboard.length >= 100) break;
+    }
 
     return res.json({ leaderboard });
   } catch (err) {

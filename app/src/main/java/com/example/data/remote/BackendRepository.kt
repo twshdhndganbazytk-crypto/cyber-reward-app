@@ -245,6 +245,29 @@ class BackendRepository(
     }
 
     /**
+     * Normalizes Iranian phone numbers to canonical 09xxxxxxxxx ASCII digits
+     * so reinstalling and logging in with Persian digits, spaces, or +98 never
+     * creates a mismatch against the existing account.
+     */
+    private fun normalizeIranPhoneNumber(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (ch in raw) {
+            when (ch) {
+                in '۰'..'۹' -> sb.append(('0'.code + (ch.code - '۰'.code)).toChar())
+                in '٠'..'٩' -> sb.append(('0'.code + (ch.code - '٠'.code)).toChar())
+                in '0'..'9' -> sb.append(ch)
+            }
+        }
+        val digits = sb.toString()
+        return when {
+            digits.startsWith("00989") && digits.length == 14 -> "0${digits.substring(4)}"
+            digits.startsWith("989") && digits.length == 12 -> "0${digits.substring(2)}"
+            digits.startsWith("9") && digits.length == 10 -> "0$digits"
+            else -> digits
+        }
+    }
+
+    /**
      * Direct registration or login using server-side validated credentials (no SMS dependency).
      * Connects to POST /api/auth/login on backend.
      */
@@ -254,7 +277,7 @@ class BackendRepository(
         phoneNumber: String,
         password: String = ""
     ): Result<User> = withContext(Dispatchers.IO) {
-        val cleanPhone = phoneNumber.trim()
+        val cleanPhone = normalizeIranPhoneNumber(phoneNumber)
         if (!cleanPhone.matches(Regex("^09[0-9]{9}\$"))) {
             return@withContext Result.Error("شماره موبایل وارد شده باید ۱۱ رقمی و با 09 شروع شود.")
         }
@@ -350,7 +373,7 @@ class BackendRepository(
         phoneNumber: String,
         otpCode: String
     ): Result<User> = withContext(Dispatchers.IO) {
-        val cleanPhone = phoneNumber.trim()
+        val cleanPhone = normalizeIranPhoneNumber(phoneNumber)
 
         if (otpCode.length < 4) {
             return@withContext Result.Error("کد تایید وارد شده نامعتبر است.")
@@ -1000,21 +1023,35 @@ class BackendRepository(
                 if (response.isSuccessful) {
                     val json = JSONObject(body)
                     val array = json.optJSONArray("leaderboard")
-                    val list = mutableListOf<LeaderboardEntry>()
+                    val rawList = mutableListOf<LeaderboardEntry>()
                     if (array != null) {
                         for (i in 0 until array.length()) {
                             val item = array.getJSONObject(i)
-                            list.add(
+                            val itemUserId = item.optString("userId").trim()
+                            rawList.add(
                                 LeaderboardEntry(
                                     rank = item.optInt("rank", i + 1),
-                                    userId = item.optString("userId"),
+                                    userId = itemUserId,
                                     displayName = item.optString("displayName", "کاربر مسابقه"),
                                     totalScore = item.optInt("totalScore", 0),
-                                    isCurrentUser = item.optBoolean("isCurrentUser", item.optString("userId") == currentUserId),
+                                    isCurrentUser = item.optBoolean(
+                                        "isCurrentUser",
+                                        itemUserId.isNotEmpty() && itemUserId == currentUserId
+                                    ),
                                     adsCompletedToday = 0
                                 )
                             )
                         }
+                    }
+                    // Deduplicate strictly by non-blank userId so one account never appears twice,
+                    // without collapsing distinct users when the server omits userId for privacy.
+                    val seenUserIds = mutableSetOf<String>()
+                    val list = mutableListOf<LeaderboardEntry>()
+                    for (entry in rawList.sortedWith(compareByDescending<LeaderboardEntry> { it.totalScore }.thenBy { it.rank })) {
+                        if (entry.userId.isNotEmpty() && !seenUserIds.add(entry.userId)) {
+                            continue
+                        }
+                        list.add(entry.copy(rank = list.size + 1))
                     }
                     Result.Success(list)
                 } else {

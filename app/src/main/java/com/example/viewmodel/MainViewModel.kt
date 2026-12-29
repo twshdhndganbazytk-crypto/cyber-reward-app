@@ -853,7 +853,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             currentUser = user,
                             currentScreen = AppScreen.SQUARES,
-                            infoMessage = "خوش آمدید، ${user.firstName} عزیز!"
+                            infoMessage = "خوش آمدید ${user.firstName.ifBlank { "کاربر" }} عزیز! باتوجه، خواهشاً با اینترنت ایرانسل وارد برنامه شوید."
                         )
                     }
                     com.example.CompetitionReminderManager.onUserAuthenticated(getApplication())
@@ -938,7 +938,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             currentUser = user,
                             currentScreen = AppScreen.SQUARES,
-                            infoMessage = "خوش آمدید، ${user.firstName} عزیز!"
+                            infoMessage = "خوش آمدید ${user.firstName.ifBlank { "کاربر" }} عزیز! باتوجه، خواهشاً با اینترنت ایرانسل وارد برنامه شوید."
                         )
                     }
                     com.example.CompetitionReminderManager.onUserAuthenticated(getApplication())
